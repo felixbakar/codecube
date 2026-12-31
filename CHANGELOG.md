@@ -2,6 +2,15 @@
 
 All notable changes to CodeCube. Newest first.
 
+## 0.2.1 (2026-12-31)
+
+### Fixed
+- Updating right after a new version was published could save a mix of old and new files, which broke the start page. Every file is now checked before the update is offered, and an update is saved whole or not at all.
+- Level names are no longer split in the middle of a word.
+
+### Changed
+- The chapters on the start page open and close. The one you are playing is open, the others show a picture and how many stars you have.
+
 ## 0.2.0 (2026-12-31)
 
 ### Added

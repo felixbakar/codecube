@@ -5,7 +5,10 @@ import { chapters, levels } from '../levels/index.js';
 const BOXES_PER_SHELF = 3;
 const MAX_REPLAY = 3; // parts to watch being built after a longer break
 
-/** Start page: the player's farm, and one shelf of levels for every chapter. */
+/** Chapters the player has opened or closed since the game started: { [id]: boolean }. */
+const opened = new Map();
+
+/** Start page: the player's farm, and the levels of every chapter. */
 export function mapView({ store, stage, sound }) {
   const next = levels.find((level) => !store.stars(level.id).clear);
   const started = levels.some((level) => store.stars(level.id).clear);
@@ -19,7 +22,7 @@ export function mapView({ store, stage, sound }) {
     next
       ? el('a.button.go.continue', { href: `#/level/${next.id}` }, started ? `Continue: ${next.number}. ${next.title}` : `Start: ${next.title}`)
       : el('p.all-done', {}, 'You have solved every level. Go for the missing stars, or build something on the free floor.'),
-    chapters.map((chapter) => shelves(chapter, store, next)),
+    el('section.chapters', { 'aria-label': 'Chapters' }, chapters.map((chapter) => chapterRow(chapter, store, next))),
     el('nav.more', { 'aria-label': 'More' },
       el('a', { href: '#/free' }, el('strong', {}, 'Free floor'), 'Build your own layout and try any code'),
       el('a', { href: '#/help' }, icon('book'), 'Commands and C++'),
@@ -55,17 +58,22 @@ function describe({ built, total, next }) {
   return `${built} of ${total} parts built. Next: ${next.name}.`;
 }
 
-function shelves(chapter, store, next) {
+/** One chapter: a row with its picture and stars, that opens to shelves with a parcel for each level. */
+function chapterRow(chapter, store, next) {
   const own = levels.filter((level) => level.chapter === chapter.id);
   const rows = [];
   for (let i = 0; i < own.length; i += BOXES_PER_SHELF) rows.push(own.slice(i, i + BOXES_PER_SHELF));
-  return el('section.chapter', { 'aria-labelledby': `chapter-${chapter.id}`, 'data-theme': chapter.theme },
-    el('div.chapter-head', {},
-      el('h2', { id: `chapter-${chapter.id}` }, chapter.title),
-      el('p', {}, chapter.about),
-      el('p.score', {}, star(true), `${store.countStars(own)} of ${own.length * 3}`)),
+  const picture = (look, loading) => (chapter.picture ? el(`img.${look}`, { src: `./assets/${chapter.picture}`, alt: '', width: 1000, height: 425, loading, decoding: 'async' }) : null);
+  const earned = store.countStars(own);
+  const isOpen = opened.get(chapter.id) ?? own.includes(next);
+  return el('details.chapter', { 'data-theme': chapter.theme, open: isOpen, ontoggle: (event) => opened.set(chapter.id, event.currentTarget.open) },
+    el('summary', {},
+      picture('thumb', 'eager'),
+      el('div.chapter-name', {}, el('h2', {}, chapter.title), el('p', {}, chapter.about)),
+      el('p.score', { 'aria-label': `${earned} of ${own.length * 3} stars` }, star(earned > 0), `${earned}/${own.length * 3}`),
+      icon('chevron')),
     el('div.rack', {},
-      chapter.picture ? el('img.stage-picture', { src: `./assets/${chapter.picture}`, alt: '', width: 1000, height: 425, loading: 'lazy', decoding: 'async' }) : null,
+      picture('stage-picture', 'lazy'),
       rows.map((shelf) => el('ol.shelf', { start: String(shelf[0].number) }, shelf.map((level) => el('li', {}, parcel(level, store, level === next)))))));
 }
 

@@ -1,7 +1,7 @@
 /**
  * Puts the site together in dist/. There is no bundler: the browser loads the
  * modules as they are. The build only adds what has to know every file:
- *   - sw.js with the list of files to save for offline use
+ *   - sw.js with the files to save for offline use, and a hash of each one
  *   - modulepreload links, so the browser can fetch all modules at once
  */
 import { createHash } from 'node:crypto';
@@ -35,11 +35,17 @@ export async function build(out = path.join(ROOT, 'dist')) {
   await writeFile(page, html.replace(/<!-- modulepreload .*?-->/, preload));
 
   const hash = createHash('sha256');
-  for (const file of files) hash.update(file).update(await readFile(path.join(out, file)));
+  const hashes = {};
+  for (const file of files) {
+    const data = await readFile(path.join(out, file));
+    hash.update(file).update(data);
+    hashes[`./${file}`] = createHash('sha256').update(data).digest('hex').slice(0, 16);
+  }
+  hashes['./'] = hashes['./index.html'];
   const worker = await readFile(path.join(ROOT, 'scripts/sw.template.js'), 'utf8');
   await writeFile(path.join(out, 'sw.js'), worker
     .replace("'__VERSION__'", JSON.stringify(hash.digest('hex').slice(0, 12)))
-    .replace("['__FILES__']", JSON.stringify(['./', ...files.map((file) => `./${file}`)], null, 2)));
+    .replace("'__FILES__'", JSON.stringify(hashes, null, 2)));
 
   // GitHub Pages shows this for unknown addresses. Send people to the start page.
   await writeFile(path.join(out, '404.html'), '<!doctype html><meta charset="utf-8"><title>CodeCube</title><meta http-equiv="refresh" content="0; url=/codecube/"><a href="/codecube/">CodeCube</a>\n');

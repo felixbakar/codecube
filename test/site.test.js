@@ -5,6 +5,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { build } from '../scripts/build.js';
 import { VERSION } from '../src/version.js';
 import { commands } from '../src/game/commands.js';
@@ -58,5 +59,39 @@ test('every command is explained and does exactly one kind of thing', () => {
     assert.equal(command.returns === 'void', Boolean(command.run), name);
     assert.ok(command.group, `${name} needs a group`);
     if (command.show) assert.ok(command.read, name);
+  }
+});
+
+/** Runs the built service worker against a pretend server and returns what it saved. */
+async function install(out, changeFile = (file, data) => data) {
+  const saved = new Map();
+  const handlers = {};
+  const cache = { put: async (key, response) => { saved.set(key, response); } };
+  const world = {
+    self: { addEventListener: (name, handler) => { handlers[name] = handler; } },
+    caches: { open: async () => cache, delete: async () => saved.clear() },
+    fetch: async ({ url }) => {
+      const file = url.split('?')[0].replace('./', '') || 'index.html';
+      return new Response(changeFile(file, await readFile(path.join(out, file))));
+    },
+    Request: class { constructor(url) { this.url = url; } },
+    setTimeout: (done) => done(),
+    Response, Uint8Array, crypto, Promise, Object, Error,
+  };
+  vm.runInNewContext(await readFile(path.join(out, 'sw.js'), 'utf8'), world);
+  let work;
+  handlers.install({ waitUntil: (promise) => { work = promise; } });
+  await work.catch(() => {});
+  return saved;
+}
+
+test('an update is saved whole, or not at all when one file is still old', async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), 'codecube-'));
+  try {
+    const files = await build(out);
+    assert.equal((await install(out)).size, files.length + 1);
+    assert.equal((await install(out, (file, data) => (file === 'src/ui/mapView.js' ? '// an older copy' : data))).size, 0);
+  } finally {
+    await rm(out, { recursive: true, force: true });
   }
 });
