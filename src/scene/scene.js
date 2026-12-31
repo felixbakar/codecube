@@ -1,3 +1,4 @@
+import { inputAt, isInput, MAX_ANALOG } from '../game/board.js';
 import { blueprintMistakes, COLS, heightAt, isLaserOn, ROWS } from '../game/world.js';
 import { createRandom } from '../game/random.js';
 import { CubeActor } from './actor.js';
@@ -5,6 +6,7 @@ import { animations, CUBE_SCALE, inFrontOf, parcelSize } from './animations.js';
 import { MOOD, PAINT } from './materials.js';
 import { chain, clamp, mix, scale, smooth, translate, turnY } from './math.js';
 import * as blocks from './models/blocks.js';
+import * as electronics from './models/electronics.js';
 import * as machines from './models/machines.js';
 import { addPad } from './models/obstacles.js';
 import { dryPlant, healthyPlant, pot, POT_TOP } from './models/nature.js';
@@ -35,6 +37,7 @@ export class Scene {
     this.cube = new CubeActor(view.renderer);
     const mesh = (build) => view.renderer.mesh(build);
     this.stageMeshes = new Map();
+    this.partMeshes = new Map(); // parts on the circuit board, one mesh for each way they can look
     this.meshes = {
       parcels: PAINT.map((_, color) => mesh(parcel(color))),
       roofs: new Map([[null, mesh(blocks.roof(null))], ...PAINT.map((_, color) => [color, mesh(blocks.roof(color))])]),
@@ -78,6 +81,7 @@ export class Scene {
       ],
       ...this.#machineState(world),
       belts: 0,
+      time: world.board?.time ?? 0,
       gaze: () => this.#gaze(),
     });
     this.pose.look = this.#gaze();
@@ -113,6 +117,7 @@ export class Scene {
 
   items() {
     const { pose, meshes, fixed } = this;
+    const { world } = this;
     const items = [
       { mesh: fixed.surroundings, matrix: translate(0, 0, 0) },
       { mesh: this.props, matrix: translate(0, 0, 0) },
@@ -134,6 +139,7 @@ export class Scene {
       items.push({ mesh, matrix: chain(translate(thing.x, thing.y, thing.z), scale(thing.scale, thing.scale, thing.scale)) });
     }
     this.#addMachines(items);
+    if (world.board) this.#addElectronics(items);
     this.#addBlueprint(items);
     return items;
   }
@@ -145,6 +151,10 @@ export class Scene {
     for (const { x, y, value } of world.screens) machines.screen(value)(moved(shape, x, y));
     for (const { x, y, colors } of world.bins) machines.bin(colors)(moved(shape, x, y));
     if (world.feed) machines.feedHatch(shape, world.feed.x);
+    if (world.board) {
+      electronics.board(shape);
+      world.board.parts.forEach((part, i) => electronics.wire(shape, part, i));
+    }
     if (world.pad) addPad(shape, world.pad.x, world.pad.y, Math.max(heightAt(world, world.pad.x, world.pad.y), 0) * BLOCK + (this.stage.hasRoofs && heightAt(world, world.pad.x, world.pad.y) > 0 ? 0.045 : 0));
   }
 
@@ -187,6 +197,35 @@ export class Scene {
     for (const { x, z, dir } of belts) {
       const place = chain(translate(x, 0, z), turnY((dir * Math.PI) / 2));
       items.push({ mesh: meshes.belt, matrix: place }, { mesh: meshes.slats, noShadow: true, matrix: chain(place, translate(pose.belts, 0, 0)) });
+    }
+  }
+
+  /** The parts on the circuit board, as they look at pose.time. */
+  #addElectronics(items) {
+    const { board } = this.world;
+    const step = (value, max) => Math.min(Math.ceil((value / max) * electronics.LEVELS), electronics.LEVELS);
+    for (const part of board.parts) {
+      const [x, z] = part.at;
+      const place = translate(x, 0, z);
+      const add = (key, build, matrix = place) => {
+        if (!this.partMeshes.has(key)) this.partMeshes.set(key, this.view.renderer.mesh(build));
+        items.push({ mesh: this.partMeshes.get(key), matrix });
+      };
+      const { kind, pin, color } = part;
+      const value = isInput(part) ? inputAt(part, this.pose.time) : board.outputs[pin] ?? 0;
+      if (kind === 'led') { const level = step(value, 255); add(`led ${color} ${level} ${pin}`, electronics.led(color, level, pin)); }
+      if (kind === 'pump') add(`pump ${value > 0} ${pin}`, electronics.pump(value > 0, pin));
+      if (kind === 'button') add(`button ${value} ${pin}`, electronics.button(!value, pin));
+      if (kind === 'light') { const level = step(value, MAX_ANALOG); add(`light ${level} ${pin}`, electronics.lightSensor(level, pin)); }
+      if (kind === 'knob') {
+        add(`knob ${pin}`, electronics.knob(pin));
+        add('knob top', electronics.knobTop, chain(place, turnY((electronics.knobAngle(value) * Math.PI) / 180)));
+      }
+      if (kind === 'soil') {
+        add(`soil ${pin}`, electronics.soilSensor(pin));
+        const [mesh, size] = value < 1500 ? [this.meshes.dry, 0.75] : [this.meshes.healthy, 0.85];
+        items.push({ mesh, matrix: chain(translate(x, electronics.SOIL_TOP, z), scale(size, size, size)) });
+      }
     }
   }
 

@@ -1,3 +1,4 @@
+import { createBoard, describeBoard } from './board.js';
 import { COLORS } from './colors.js';
 import { createRandom } from './random.js';
 
@@ -54,6 +55,7 @@ const point = ([x, y]) => ({ x, y });
  *   belts: [[x, y, direction], …]    carry the cube or a dropped parcel along
  *   feed:  [x, y, [[color, weight], …]]  where parcels arrive one at a time. The next one comes
  *                                    when the cell is empty
+ *   board: { duration, parts, goal }  a circuit board, see board.js
  * `layout` can also be a function (random) => layout for levels that change.
  */
 export function createWorld(layout, random = createRandom()) {
@@ -88,6 +90,7 @@ export function createWorld(layout, random = createRandom()) {
     bins: list('bins', ([, , colors = null]) => ({ colors: colors === null ? null : [colors].flat(), count: 0 })),
     belts: list('belts', ([, , direction]) => ({ dir: direction })),
     feed: plan.feed ? { ...point(plan.feed), queue: plan.feed[2].map(([color, weight = WEIGHT]) => ({ color, weight })) } : null,
+    board: plan.board ? createBoard(plan.board) : null,
     expectedReport: plan.report ?? null,
     reported: null,
   };
@@ -126,6 +129,7 @@ export const laserAt = (world, x, y) => { const laser = at(world.lasers, x, y); 
 export function blocker(world, x, y) {
   if (!isInside(x, y)) return 'edge';
   if (at(world.walls, x, y) || isFeedLane(world, x, y)) return 'wall';
+  if (world.board && (y === 0 || world.board.parts.some((part) => part.at[0] === x && part.at[1] === y))) return 'wall';
   if (plantAt(world, x, y)) return 'plant';
   if (screenAt(world, x, y)) return 'screen';
   if (binAt(world, x, y)) return 'bin';
@@ -207,6 +211,7 @@ export function describeWorld(world) {
   const parts = [`The cube is in column ${world.x + 1}, row ${world.y + 1}, facing ${DIRECTIONS[world.dir].name}.`];
   if (world.altitude) parts.push(`Height: ${world.altitude}.`);
   if (left) parts.push(`Parcels left: ${left}.`);
+  if (world.board) parts.push(describeBoard(world.board));
   if (world.order) parts.push(`Weights: ${[...world.boxes].sort((a, b) => a.x - b.x).map((b) => b.weight).join(', ')}.`);
   if (world.doors.length) parts.push(`Closed doors: ${world.doors.filter((d) => !d.open).length}.`);
   if (world.screens.length) parts.push(`Screens: ${world.screens.map((s) => s.value).join(', ')}.`);

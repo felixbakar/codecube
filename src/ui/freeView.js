@@ -28,7 +28,7 @@ const TOOLS = [
   { id: 'cube', label: 'Cube' },
 ];
 const LISTS = ['boxes', 'red', 'racks', 'low', 'blocks', 'plants', 'lasers', 'belts', 'bins'];
-const PLACES = [['site', 'Building site'], ['warehouse', 'Warehouse'], ['town', 'Town'], ['greenhouse', 'Greenhouse'], ['vault', 'Vault'], ['factory', 'Factory']];
+const PLACES = [['site', 'Building site'], ['warehouse', 'Warehouse'], ['town', 'Town'], ['greenhouse', 'Greenhouse'], ['vault', 'Vault'], ['factory', 'Factory'], ['bench', 'Workbench']];
 const DEFAULT = {
   theme: 'site',
   layout: { start: [0, 2, 0], boxes: [], red: [], racks: [], low: [], blocks: [], plants: [], lasers: [], belts: [], bins: [], pad: null },

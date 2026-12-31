@@ -9,6 +9,7 @@ const NOTES = {
   build: (t) => { t.sweep('sine', 210, 90, 0.10, 0.20, 0.40); t.sweep('square', 420, 380, 0.03, 0.03, 0.40); },
   dig: (t) => { t.sweep('sawtooth', 95, 60, 0.18, 0.07, 0.18); t.sweep('sine', 120, 70, 0.12, 0.12, 0.34); },
   water: (t) => { for (let i = 0; i < 7; i++) t.sweep('sine', 620 + (i % 3) * 170, 900 + (i % 2) * 240, 0.05, 0.045, 0.2 + i * 0.09); },
+  signal: (t) => t.sweep('square', 1400, 1400, 0.012, 0.018),
   wait: (t) => t.sweep('sine', 330, 330, 0.04, 0.03),
   swap: (t) => { t.sweep('triangle', 260, 420, 0.18, 0.09, 0.1); t.sweep('triangle', 420, 260, 0.18, 0.09, 0.4); },
   enterCode: (t) => [0, 1, 2].forEach((i) => t.sweep('square', 700 + i * 130, 700 + i * 130, 0.05, 0.03, i * 0.1)),

@@ -526,9 +526,106 @@ const workshop = [
   } },
 ];
 
-export const parts = [...house, ...garden, ...barnyard, ...airfield, ...greenhouse, ...pasture, ...workshop];
+// --- Evenings by the fire, and something big behind the fence ---------------------------
+const FIRE = { x: -2.75, z: 1.75 };
+const ROCKET = { x: 7.6, z: 0.75 };
+const hull = { color: [0.93, 0.94, 0.95], material: 0.6, sides: 26 };
+
+const project = [
+  { name: 'a stack of firewood', at: [2.4, 1.0], build(shape) {
+    for (let row = 0; row < 4; row++) for (let i = 0; i < 4 - (row % 2); i++) {
+      const at = [2.16, 0.06 + row * 0.095, 0.2 + (row % 2) * 0.055 + i * 0.11];
+      shape.cylinder(at, 0, 0.052, 0.36, { color: COLOR.bark, material: 0.08, sides: 10 });
+      shape.cylinder([at[0] + 0.182, at[1], at[2]], 0, 0.04, 0.004, { color: [0.86, 0.68, 0.44], material: 0.08, sides: 10 });
+    }
+  } },
+  { name: 'a fire pit', at: [-2.1, 2.2], build(shape) {
+    const { x, z } = FIRE;
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; shape.blob([x + Math.cos(a) * 0.23, 0.05, z + Math.sin(a) * 0.23], [0.15, 0.13, 0.13], stone); }
+    for (const s of [-1, 1]) shape.box([x, 0.08, z + s * 0.03], [0.26, 0.05, 0.05], darkWood);
+    for (const [dx, y, dz, size, color] of [[0, 0.18, 0, 0.17, [1, 0.42, 0.08]], [-0.06, 0.15, 0.04, 0.11, [1, 0.66, 0.14]], [0.06, 0.16, 0.03, 0.12, [1, 0.62, 0.12]], [0.01, 0.27, 0.01, 0.09, [1, 0.80, 0.26]]]) shape.blob([x + dx, y, z + dz], [size, size * 1.5, size], { color, material: SURFACE.GLOW });
+  } },
+  { name: 'logs to sit on', at: [-2.1, 2.4], build(shape) {
+    const { x, z } = FIRE;
+    for (const s of [-1, 1]) shape.cylinder([x + s * 0.52, 0.09, z], 2, 0.09, 0.5, { color: COLOR.bark, material: 0.08, sides: 14 });
+    shape.cylinder([x, 0.09, z + 0.5], 0, 0.09, 0.5, { color: COLOR.bark, material: 0.08, sides: 14 });
+  } },
+  { name: 'lights along the fence', at: [1.8, 3.3], build(shape) {
+    const colors = [[1, 0.86, 0.5], [1, 0.42, 0.34], [0.5, 1, 0.6], [0.5, 0.72, 1]];
+    const count = 30;
+    for (let i = 0; i <= count; i++) {
+      const x = YARD.left + ((YARD.right - YARD.left) * i) / count;
+      const y = 0.46 - Math.abs(Math.sin((i / 5) * Math.PI)) * 0.07;
+      shape.blob([x, y, YARD.front + 0.03], 0.075, { color: colors[i % 4], material: SURFACE.GLOW });
+    }
+  } },
+  { name: 'a weather station', at: [4.6, 6.7], build(shape) {
+    const [x, z] = [GARAGE.x + 0.7, GARAGE.z - 0.3];
+    shape.cylinder([x, 1.35, z], 1, 0.018, 0.5, { color: COLOR.white, material: 0.4, sides: 8 });
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; shape.box([x + Math.cos(a) * 0.06, 1.6, z + Math.sin(a) * 0.06], [0.12, 0.014, 0.014], black).blob([x + Math.cos(a) * 0.13, 1.6, z + Math.sin(a) * 0.13], 0.08, black); }
+    shape.box([x, 1.36, z + 0.05], [0.16, 0.14, 0.1], { color: COLOR.white, material: 0.4, radius: 0.02 });
+    shape.box([x, 1.36, z + 0.102], [0.1, 0.07, 0.006], { color: [0.4, 1, 0.6], material: SURFACE.GLOW });
+  } },
+  { name: 'a dish that listens to space', at: [4.6, 6.7], build(shape) {
+    const [x, y, z] = [GARAGE.x - 0.5, 1.38, GARAGE.z - 0.1];
+    shape.cylinder([x, y - 0.16, z], 1, 0.03, 0.2, { color: COLOR.steel, material: 0.6, sides: 10 });
+    // Rings of a bowl that looks up and to the left.
+    const point = (r, a) => { const u = Math.cos(a) * r, v = Math.sin(a) * r, d = r * r * 1.5; return [x + u * 0.8 - d * 0.6 + 0.1, y + v * 0.7 + d * 0.7 + 0.05, z + v * 0.7 + u * 0.3]; };
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 14; i++) {
+      const [r1, r2] = [k * 0.13 + 0.001, (k + 1) * 0.13];
+      const [a, b] = [(i / 14) * Math.PI * 2, ((i + 1) / 14) * Math.PI * 2];
+      shape.quad(point(r1, a), point(r2, a), point(r2, b), point(r1, b), { color: COLOR.white, material: 0.3 });
+    }
+    shape.blob([x - 0.08, y + 0.24, z + 0.02], 0.06, red);
+  } },
+  { name: 'a launch pad', at: [6.2, 1.9], build(shape) {
+    const { x, z } = ROCKET;
+    shape.cylinder([x, 0.04, z], 1, 0.62, 0.08, { ...stone, sides: 30 });
+    shape.ring([x, 0.084, z], 0.42, 0.5, { color: COLOR.yellow, material: 0.3 });
+    for (const a of [0.8, 2.4, 3.9, 5.5]) shape.box([x + Math.cos(a) * 0.55, 0.12, z + Math.sin(a) * 0.55], [0.06, 0.08, 0.06], { color: [1, 0.3, 0.2], material: SURFACE.GLOW });
+  } },
+  { name: 'a launch tower', at: [6.2, 1.9], build(shape) {
+    const { x, z } = ROCKET;
+    const beam = { color: [0.80, 0.30, 0.16], material: 0.4 };
+    for (const a of [-1, 1]) for (const b of [-1, 1]) shape.box([x + 0.46 + a * 0.09, 1.05, z - 0.12 + b * 0.09], [0.03, 1.95, 0.03], beam);
+    for (let i = 0; i < 9; i++) for (const b of [-1, 1]) shape.box([x + 0.46, 0.2 + i * 0.22, z - 0.12 + b * 0.09], [0.2, 0.025, 0.025], beam);
+    for (const y of [0.9, 1.5]) shape.box([x + 0.28, y, z - 0.08], [0.26, 0.05, 0.08], beam);
+  } },
+  { name: 'the first stage of a rocket', at: [6.2, 1.9], build(shape) {
+    const { x, z } = ROCKET;
+    shape.cylinder([x, 0.66, z], 1, 0.2, 0.86, hull);
+    for (const y of [0.3, 1.02]) shape.cylinder([x, y, z], 1, 0.205, 0.06, { ...hull, color: COLOR.dark });
+    for (const [dx, dz] of [[0, 0], [0.09, 0.06], [-0.09, 0.06]]) shape.cylinder([x + dx, 0.17, z + dz], 1, 0.055, 0.12, { color: COLOR.steel, material: 0.7, sides: 14 });
+  } },
+  { name: 'fins on the rocket', at: [6.2, 1.9], build(shape) {
+    const { x, z } = ROCKET;
+    const look = { color: COLOR.teal, material: 0.5 };
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.5;
+      const at = (r, y, side) => [x + Math.cos(a) * r - Math.sin(a) * side, y, z + Math.sin(a) * r + Math.cos(a) * side];
+      for (const s of [-0.012, 0.012]) shape.quad(at(0.19, 0.62, s), at(0.42, 0.3, s), at(0.42, 0.12, s), at(0.19, 0.26, s), look);
+      shape.quad(at(0.19, 0.62, -0.012), at(0.42, 0.3, -0.012), at(0.42, 0.3, 0.012), at(0.19, 0.62, 0.012), look);
+    }
+  } },
+  { name: 'the second stage', at: [6.2, 1.9], build(shape) {
+    const { x, z } = ROCKET;
+    shape.cylinder([x, 1.36, z], 1, 0.185, 0.6, hull);
+    shape.cylinder([x, 1.6, z], 1, 0.19, 0.05, { ...hull, color: COLOR.teal });
+    addLogo(shape, [x, 1.36, z + 0.19], 0.19);
+  } },
+  { name: 'a cabin at the top, ready for launch', at: [6.2, 1.9], build(shape) {
+    const { x, z } = ROCKET;
+    shape.cylinder([x, 1.73, z], 1, 0.17, 0.16, hull);
+    shape.blob([x, 1.86, z], [0.34, 0.5, 0.34], { color: COLOR.teal, material: 0.55 });
+    shape.cylinder([x, 1.76, z + 0.168], 2, 0.075, 0.02, { color: COLOR.dark, material: 0.5, sides: 20 });
+    shape.cylinder([x, 1.76, z + 0.176], 2, 0.055, 0.02, { color: [1, 0.86, 0.5], material: SURFACE.GLOW, sides: 20 });
+    shape.box([x, 2.17, z], [0.018, 0.2, 0.018], { color: COLOR.steel, material: 0.6 }).blob([x, 2.28, z], 0.05, { color: [1, 0.3, 0.2], material: SURFACE.GLOW });
+  } },
+];
+
+export const parts = [...house, ...garden, ...barnyard, ...airfield, ...greenhouse, ...pasture, ...workshop, ...project];
 /** From this part on, the farm grows across the road and the camera has to step back. */
-export const ACROSS_THE_ROAD = parts.length - pasture.length - workshop.length;
+export const ACROSS_THE_ROAD = [house, garden, barnyard, airfield, greenhouse].reduce((sum, list) => sum + list.length, 0);
 
 /** What is there from the start: a meadow with some trees, waiting for someone to begin. */
 export function meadow(shape) {
@@ -549,6 +646,7 @@ export const flowers = (count) => (shape) => {
     const x = 2.45 + Math.cos(angle) * (4.75 + (i % 7) * 0.24);
     let z = 1.35 + Math.sin(angle) * (3.35 + (i % 5) * 0.28);
     if (z > 4.05) z += 0.72; // nothing grows on the road
+    if (z > 4.8 && x > 4.4) z += 1.9; // or in the garage
     addFlower(shape, x, z, PETALS[i % PETALS.length], 1.7);
   }
 };

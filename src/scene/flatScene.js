@@ -1,10 +1,11 @@
-import { blueprintMistakes, COLS, heightAt, isLaserOn, ROWS } from '../game/world.js';
+import { inputAt, isInput } from '../game/board.js';
+import { blueprintMistakes, COLS, DIRECTIONS, heightAt, isLaserOn, ROWS } from '../game/world.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const MS = { forward: 420, back: 420, turn: 340, pickUp: 520, drop: 520, report: 700, build: 420, dig: 420, water: 520, swap: 600, enterCode: 600 };
 const FACE = { calm: '#40f2ff', cheer: '#59ff73', crash: '#ff3826', puzzled: '#ffbf33' };
 const PAINT = ['#c08a56', '#bd1f1a', '#248a45', '#1f58bd'];
-const GROUND = { warehouse: '#b9bfc3', site: '#b99872', town: '#9a9da2', greenhouse: '#cdb999', vault: '#8b95a3', factory: '#aab5b0' };
+const GROUND = { warehouse: '#b9bfc3', site: '#b99872', town: '#9a9da2', greenhouse: '#cdb999', vault: '#8b95a3', factory: '#aab5b0', bench: '#2f6b5e' };
 
 function draw(name, attributes, ...children) {
   const node = document.createElementNS(SVG, name);
@@ -51,8 +52,8 @@ export class FlatScene {
   }
 
   perform(action, world, done) {
-    const { name, value, path } = typeof action === 'string' ? { name: action } : action;
-    const ms = ((MS[name] ?? 300) + ((path?.length ?? 1) - 1) * 160) / this.speed();
+    const { name, value, path, ms: exact } = typeof action === 'string' ? { name: action } : action;
+    const ms = (exact ?? (name === 'signal' ? 30 : MS[name] ?? 300) + ((path?.length ?? 1) - 1) * 160) / this.speed();
     this.#paint(world);
     this.#place(world, ms);
     this.number.textContent = value ?? (world.altitude ? `↑${world.altitude}` : '');
@@ -70,6 +71,7 @@ export class FlatScene {
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) cells.push(draw('g', { 'data-cell': `${x},${y}` }, square(x, y, 0.96, { fill: GROUND[this.theme] }), ...this.#cell(world, x, y, wrong)));
     }
+    if (world.board) cells.push(draw('rect', { x: 0.8, y: -0.42, width: 3.4, height: 0.84, rx: 0.06, fill: '#0d1720' }), label(2.5, 0.1, 'ESP32', { fill: '#cdd6de' }));
     this.things.replaceChildren(...cells);
   }
 
@@ -88,6 +90,15 @@ export class FlatScene {
       parts.push(square(x, y, 0.9, { fill: 'none', stroke: color, 'stroke-width': 0.06 }), label(x + 0.28, y - 0.2, plan.height, { 'font-size': 0.24, fill: color }));
     }
     if (world.pad && world.pad.x === x && world.pad.y === y) parts.push(draw('circle', { cx: x, cy: y, r: 0.34, fill: '#333940', stroke: '#33ff8c', 'stroke-width': 0.05 }));
+    const part = world.board?.parts.find(({ at }) => at[0] === x && at[1] === y);
+    if (part) {
+      const read = isInput(part) ? inputAt(part, world.board.time) : world.board.outputs[part.pin] ?? 0;
+      const LIGHT = { red: '#ff4030', yellow: '#ffd84a', green: '#4dff70', blue: '#5c9dff' };
+      const fill = isInput(part) ? '#dfe4e8' : read ? LIGHT[part.color ?? 'blue'] : '#26323b';
+      parts.push(draw('circle', { cx: x, cy: y - 0.08, r: 0.32, fill, 'fill-opacity': isInput(part) || !read ? 1 : 0.35 + (0.65 * read) / 255, stroke: '#fff', 'stroke-width': 0.03 }));
+      if (isInput(part)) parts.push(label(x, y, part.kind === 'button' ? (read ? 'HIGH' : 'LOW') : read, { 'font-size': 0.2 }));
+      parts.push(label(x, y + 0.42, `pin ${part.pin}`, { fill: '#fff', 'font-size': 0.18 }));
+    }
     const belt = here(world.belts) ?? (world.feed && x === world.feed.x && y < world.feed.y ? { dir: 1 } : null);
     if (belt) parts.push(square(x, y, 0.96, { fill: '#23272b' }), draw('path', { d: 'M-.2-.24l.24.24-.24.24M.06-.24l.24.24-.24.24', fill: 'none', stroke: '#f5b70a', 'stroke-width': 0.07, transform: `translate(${x} ${y}) rotate(${belt.dir * 90})` }));
     const bin = here(world.bins);
@@ -110,7 +121,13 @@ export class FlatScene {
     const plant = here(world.plants);
     if (plant) parts.push(draw('circle', { cx: x, cy: y, r: 0.36, fill: plant.soil < world.healthy[0] ? '#a08a3c' : '#2f7a2b' }), label(x, y + 0.1, plant.soil, { fill: '#fff' }));
     const box = here(world.boxes);
-    if (box) {
+    const waiting = belt && world.feed && x === world.feed.x ? world.feed.queue[world.feed.y - 1 - y] : null;
+    if (waiting) parts.push(square(x, y, 0.4, { fill: PAINT[waiting.color], stroke: '#fff', 'stroke-width': 0.02 }));
+    if (box && x === world.x && y === world.y && !world.order) {
+      // Next to the cube, so the color can be seen.
+      const { dx, dy } = DIRECTIONS[world.dir];
+      parts.push(square(x + dx * 0.36, y + dy * 0.36, 0.26, { fill: PAINT[box.color], stroke: '#fff', 'stroke-width': 0.02 }));
+    } else if (box) {
       const size = world.order ? 0.4 + box.weight * 0.009 : 0.4;
       parts.push(square(x, y, size, { fill: PAINT[box.color], stroke: '#fff', 'stroke-width': 0.02 }));
       if (world.order) parts.push(label(x, y + 0.09, box.weight, { fill: '#fff', 'font-size': 0.26 }));

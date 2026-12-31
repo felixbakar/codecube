@@ -2,6 +2,19 @@
 
 All notable changes to CodeCube. Newest first.
 
+## 0.4.0 (2026-12-31)
+
+### Added
+- A new chapter with 12 levels: The circuit board. You write the same Arduino code as for a real ESP32, with `setup()` and `loop()`, and see it run on a workbench in real time. Blinking lamps, a traffic light, buttons, light sensors, a dimmer and a smart plant pot.
+- 7 new commands with the same names as on a real board: `pinMode()`, `digitalWrite()`, `digitalRead()`, `analogWrite()`, `analogRead()`, `delay()` and `millis()`.
+- When something is wrong, the game tells you what the board did and when, for example "After 2.3 seconds, the lamp on pin 5 should be on, but it was off."
+- 12 new parts for the farm: a fire pit, lights along the fence, a weather station, and a rocket that is built piece by piece.
+- The workbench as a place on the free floor.
+
+### Changed
+- The help page shows what each value of a command means.
+- The flat view shows the parcels that wait on the belt.
+
 ## 0.3.0 (2026-12-31)
 
 ### Added

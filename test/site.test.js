@@ -58,6 +58,7 @@ test('every command is explained and does exactly one kind of thing', () => {
     assert.equal(Boolean(command.run) + Boolean(command.read), 1, name);
     assert.equal(command.returns === 'void', Boolean(command.run), name);
     assert.ok(command.group, `${name} needs a group`);
+    assert.equal(command.names?.length ?? 0, command.params.length, `${name} needs a name for every value`);
     if (command.show) assert.ok(command.read, name);
   }
 });

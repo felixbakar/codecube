@@ -318,6 +318,16 @@ export const animations = {
     return { ms: 900, frame(t) { pose.look = mix(from, towardsPlayer, smooth(Math.min(t * 2.5, 1))); } };
   },
 
+  // --- Circuit board -----------------------------------------------------------
+  /** A pin changed. The lamp itself is drawn from the world, so this is only a moment to see it. */
+  signal: () => ({ ms: 30, frame() {} }),
+
+  /** Time goes by on the board, in real time. Buttons and sensors follow pose.time. */
+  passTime(pose, world, { ms }) {
+    const from = world.board.time - ms;
+    return { ms: Math.max(ms, 1), frame(t) { pose.time = from + ms * t; pose.eyes = pose.time % 2600 > 2480 ? 0.15 : 1; } };
+  },
+
   // --- Reactions, played when a run ends ---------------------------------------
   crash(pose) {
     const { wheels, height } = pose;

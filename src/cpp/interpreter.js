@@ -20,8 +20,13 @@ const convert = (type, value) => {
  * after every step. `action` is set when the cube did something that should be
  * animated. A plain loop over the generator runs the program instantly, which
  * is how the hidden test worlds are checked.
+ *
+ * `everyLoop(world)` turns on Arduino style: setup() runs once and then loop()
+ * again and again. It is called after each round and returns the action to
+ * play, or null when it is time to stop. A command can also stop the program
+ * by failing with the kind 'done'.
  */
-export function* execute(program, world, commands, constants = {}) {
+export function* execute(program, world, commands, constants = {}, { everyLoop = null } = {}) {
   const functions = new Map(program.functions.map((fn) => [fn.name, fn]));
   const globals = new Map();
   let scopes = [globals];
@@ -75,7 +80,7 @@ export function* execute(program, world, commands, constants = {}) {
         if (functions.has(node.name)) return yield* callFunction(node, args);
         const command = commands[node.name];
         if (command.read) {
-          const value = command.read(world, (message, kind = 'runtime') => { throw new CodeError(node.line, message, kind); });
+          const value = command.read(world, (message, kind = 'runtime') => { throw new CodeError(node.line, message, kind); }, args);
           if (command.show) yield event(node.line, command.show(value, world));
           return value;
         }
@@ -224,5 +229,16 @@ export function* execute(program, world, commands, constants = {}) {
   }
 
   const signal = yield* list(program.body);
+  if (everyLoop && functions.has('setup')) yield* callFunction({ name: 'setup', line: functions.get('setup').line }, []);
+  if (everyLoop && functions.has('loop')) {
+    const { line } = functions.get('loop');
+    let action;
+    do {
+      ticks = 0; // every round gets a fresh budget, since loop() is meant to go on forever
+      yield* callFunction({ name: 'loop', line }, []);
+      action = everyLoop(world);
+      if (action) yield event(line, action);
+    } while (action);
+  }
   if (!signal && functions.has('main')) yield* callFunction({ name: 'main', line: functions.get('main').line }, []);
 }

@@ -1,5 +1,6 @@
 import { execute, CodeError } from '../cpp/index.js';
-import { commands, constants } from './commands.js';
+import { boardProblem } from './board.js';
+import { commands, constants, runOptions } from './commands.js';
 import { createRandom } from './random.js';
 import { blueprintMistakes, boxAt, createWorld, isInOrder, isLanded, isOnPad } from './world.js';
 
@@ -31,6 +32,7 @@ export function countBoxesLeft(world) {
 
 /** Did the cube finish the job? Returns null when it did, otherwise what is missing. */
 export function whatIsMissing(world, level) {
+  if (world.board) return boardProblem(world.board);
   if (world.order && !isInOrder(world)) return world.order === 'sorted' ? 'The code finished, but the parcels aren\'t in order yet, lightest to the left.' : 'The code finished, but the heaviest parcel isn\'t last.';
   const left = countBoxesLeft(world);
   if (left && !level.leaveBoxes && !world.order) return `The code finished, but ${left} ${left === 1 ? 'parcel is' : 'parcels are'} still there. What\'s missing?`;
@@ -88,11 +90,11 @@ export function brokenRule(facts, level) {
 /** Runs a compiled program to the end without animation. */
 export function runInstantly(program, world) {
   try {
-    for (const _ of execute(program, world, commands, constants)); // eslint-disable-line no-unused-vars
+    for (const _ of execute(program, world, commands, constants, runOptions(world))); // eslint-disable-line no-unused-vars
     return { world, error: null };
   } catch (error) {
     if (!(error instanceof CodeError)) throw error;
-    return { world, error };
+    return { world, error: error.kind === 'done' ? null : error };
   }
 }
 

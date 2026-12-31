@@ -1,10 +1,11 @@
 import { execute, CodeError } from '../cpp/index.js';
-import { commands, constants } from './commands.js';
+import { commands, constants, runOptions } from './commands.js';
 import { cloneWorld } from './world.js';
 import { runInstantly } from './rules.js';
 
 const LINE_PAUSE = 230;      // ms to rest on a line that has no animation
 const ENDLESS_PREVIEW = 14;  // steps to show before an endless loop is stopped
+const REAL_TIME_MS = 50;     // time on a circuit board that is shown in one go
 
 /**
  * Plays a program step by step.
@@ -19,7 +20,8 @@ export class Runner {
     // Find endless loops up front, so the player does not have to wait for them.
     const { error } = runInstantly(program, cloneWorld(world));
     this.endless = error?.kind === 'endless' ? error : null;
-    this.steps = execute(program, world, commands, constants);
+    this.steps = execute(program, world, commands, constants, runOptions(world));
+    this.isRealTime = Boolean(world.board);
     this.count = 0;
     this.state = 'paused';
     this.busy = false;
@@ -51,19 +53,41 @@ export class Runner {
     callback(value);
   }
 
+  /**
+   * On a circuit board, loop() runs many times per second. Showing every line
+   * would be far too slow, so this runs on until enough time has passed on the
+   * board, and returns that as one action.
+   */
+  #gather(event) {
+    let shown = event;
+    let ms = 0;
+    for (;;) {
+      ms += event.action?.ms ?? 0;
+      if (event.action?.name !== 'passTime' || event.action.ms >= REAL_TIME_MS) shown = event;
+      if (ms >= REAL_TIME_MS) break;
+      let result;
+      try { result = this.steps.next(); } catch (error) { this.ended = { error }; break; }
+      if (result.done) { this.ended = {}; break; }
+      event = result.value;
+    }
+    return { line: shown.line, variables: event.variables, action: { name: 'passTime', ms } };
+  }
+
   #advance() {
     if (this.endless && ++this.count > ENDLESS_PREVIEW) { this.#finish(this.on.error, this.endless); return; }
     let result;
     try {
-      result = this.steps.next();
+      if (this.ended?.error) throw this.ended.error;
+      result = this.ended ? { done: true } : this.steps.next();
     } catch (error) {
       if (!(error instanceof CodeError)) throw error;
+      if (error.kind === 'done') { this.#finish(this.on.done); return; }
       this.#finish(this.on.error, error);
       return;
     }
     if (result.done) { this.#finish(this.on.done); return; }
 
-    const { line, variables, action } = result.value;
+    const { line, variables, action } = this.isRealTime && this.state === 'playing' ? this.#gather(result.value) : result.value;
     this.on.step({ line, variables });
     this.busy = true;
     const next = () => {

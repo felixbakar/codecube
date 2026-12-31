@@ -42,7 +42,9 @@ export class Editor {
   load(code) {
     this.input.value = code;
     this.history = [];
-    this.line = Math.max(this.#lines().length - 1, 0);
+    // Start in the first gap that is waiting for code, or on the last line.
+    const gap = this.#lines().findIndex((line) => line.length > 0 && !line.trim());
+    this.line = gap >= 0 ? gap : Math.max(this.#lines().length - 1, 0);
     this.mark(null);
     this.#refresh();
   }

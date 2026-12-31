@@ -116,7 +116,17 @@ void main() {
       base *= 1. - .45 * smoothstep(.465, .49, max(tile.x, tile.y));
       if (outside < .03) base = mix(base, vec3(.95, .93, .86), line * .55);
     } else if (uFloorKind < 4.5) base = grass(p); // meadow
-    else { // polished stone tiles, one per cell
+    else if (uFloorKind > 5.5) { // cutting mat on a wooden table
+      vec2 fine = abs(fract(p * 5. + .5) - .5);
+      float small = smoothstep(.46, .49, max(fine.x, fine.y));
+      if (outside < .3) base = mix(base * (1. + .16 * small), vec3(.80, .86, .72), max(line * step(outside, .03), smoothstep(.012, .004, abs(outside - .24))) * .6);
+      else {
+        float plank = floor(p.y * 1.4);
+        base = mix(vec3(.50, .33, .19), vec3(.66, .46, .28), noise(vec2(p.x * 1.3 + plank * 7., p.y * 16.))) * (.88 + .2 * hash(vec2(plank, 3.)));
+        base *= 1. - .5 * smoothstep(.03, .01, fract(p.y * 1.4));
+        base *= mix(.72, 1., smoothstep(.3, .42, outside)); // the edge of the mat
+      }
+    } else { // polished stone tiles, one per cell
       base *= .9 + .2 * hash(floor(p + .5));
       base = mix(base, vec3(.78, .62, .30), smoothstep(.018, .010, abs(.47 - max(cell.x, cell.y))) * step(outside, .03) * .75);
       base *= 1. - .5 * line;
@@ -128,7 +138,7 @@ void main() {
     float near = exp(-uAltitude * 2.);
     ambient = 1. - .55 * near * exp(-dot(blob, blob));
     arrow = smoothstep(.028, .012, abs(q.x + abs(q.y) * .9 - .66)) * step(abs(q.y), .15) * near;
-    gloss = uFloorKind < .5 ? .42 + .2 * c : uFloorKind > 4.5 ? .6 : .16;
+    gloss = uFloorKind < .5 ? .42 + .2 * c : uFloorKind > 4.5 && uFloorKind < 5.5 ? .6 : .16;
     alpha = uFloorAlpha;
   }
   if (vMaterial > 3.5 && vMaterial < 4.5) {

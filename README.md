@@ -1,6 +1,6 @@
 # CodeCube
 
-A game that teaches C++. You write code, and the cube drives, digs, builds, flies, waters plants, opens vaults and sorts parcels in 3D.
+A game that teaches C++. You write code, and the cube drives, digs, builds, flies, waters plants, opens vaults, sorts parcels and programs an ESP32 in 3D.
 Every level you solve builds a new part of your own farm.
 
 **Play: https://felixbakar.github.io/codecube/**
@@ -28,6 +28,7 @@ No framework, no bundler and no dependencies. The browser loads the modules in `
 | Add a level | Add an object in `src/levels/chapterN.js` and a solution in `test/solutions.js`. See [the level guide](src/levels/README.md) |
 | Add a chapter | Create `src/levels/chapterN.js` and list it in `src/levels/index.js` |
 | Add a command for the cube | Add an entry in `src/game/commands.js`. The help page and the interpreter pick it up |
+| Add a part to the circuit board | Behavior in `src/game/board.js`, model in `src/scene/models/electronics.js`, and draw it in `#addElectronics` in `src/scene/scene.js` |
 | Add an animation | Add a function in `src/scene/animations.js` and return its name from the command. `flatScene.js` needs nothing, it draws the world again after each step |
 | Add a stage | Copy a file in `src/scene/stages/`, list it in `stages/index.js` and pick it with `theme` in a chapter |
 | Add a part to the farm | Add it at the end of the list in `src/farm/parts.js`. There must be at least one part per level |

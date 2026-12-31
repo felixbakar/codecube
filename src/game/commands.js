@@ -1,3 +1,4 @@
+import { HIGH, inputAt, isInput, LOOP_MS, LOW, partOn, passTime, PIN_MODES, setOutput } from './board.js';
 import { COLORS, colorName } from './colors.js';
 import {
   ahead, beltAt, binAt, blockAt, blocker, boxAt, changeHeight, doorAt, feedNext, heightAt, isInside, isLanded, isOnPad,
@@ -5,7 +6,7 @@ import {
 } from './world.js';
 
 /** Ready-made numbers the player can use in C++, like RED. */
-export const constants = COLORS;
+export const constants = { ...COLORS, HIGH, LOW, ...PIN_MODES };
 
 const BLOCKED = {
   edge: 'crash! The way is blocked.',
@@ -45,6 +46,28 @@ function groundAhead(world, fail) {
   return { x, y, height: heightAt(world, x, y) };
 }
 
+/** Finds the part on a pin and checks that the pin is set up for it. */
+function connected(world, pin, wantsInput, fail) {
+  if (!world.board) fail('there is no circuit board on this level.');
+  const part = partOn(world.board, pin);
+  if (!part) fail(`nothing is connected to pin ${pin}.`);
+  if (isInput(part) !== wantsInput) fail(wantsInput ? `pin ${pin} has a ${part.kind === 'led' ? 'lamp' : part.kind}, so there is nothing to read.` : `pin ${pin} has a ${part.kind} that gives values. You can't write to it.`);
+  return part;
+}
+
+function writePin(world, pin, value, fail) {
+  connected(world, pin, false, fail);
+  if (world.board.modes[pin] !== PIN_MODES.OUTPUT) fail(`pin ${pin} isn't an output yet. Put pinMode(${pin}, OUTPUT); in setup().`);
+  return setOutput(world.board, pin, value) ? 'signal' : null;
+}
+
+/** Runs after every round of loop(), see execute() in src/cpp/interpreter.js. */
+export function everyLoop(world) {
+  return passTime(world.board, LOOP_MS) ? { name: 'passTime', ms: LOOP_MS } : null;
+}
+/** Extra options for running a program in this world. */
+export const runOptions = (world) => (world.board ? { everyLoop } : {});
+
 /** The parcel scan() looks at: the one in the cell, or the top one the cube carries. */
 const parcelToScan = (world) => boxAt(world, world.x, world.y) ?? world.carried.at(-1) ?? null;
 
@@ -53,12 +76,13 @@ const parcelToScan = (world) => boxAt(world, world.x, world.y) ?? world.carried.
  *
  * To add a command:
  *   1. Add an entry here.
- *      - `read(world, fail)` returns a value and does not move anything (a sensor).
+ *      - `read(world, fail, args)` returns a value and does not move anything (a sensor).
  *        `show(value)` is optional and returns an animation, so the player sees the reading.
  *      - `run(world, args, fail)` changes the world and returns the name of the
  *        animation to play, or { name, …data }.
  *   2. If it returns a new animation name, add it in src/scene/animations.js.
- *   3. Describe it in `help` and pick a `group`. The help screen reads them from here.
+ *   3. Describe it in `help` and pick a `group`. `names` are the names of the values in the help.
+ *      The help screen reads them from here.
  */
 export const commands = {
   // --- Moving ---------------------------------------------------------------------
@@ -237,7 +261,7 @@ export const commands = {
     show: (value) => ({ name: 'showNumber', value }),
   },
   water: {
-    params: ['int'], returns: 'void', group: 'Growing', help: 'Waters the plant in front of the cube. The number is added to the moisture in the soil.',
+    params: ['int'], names: ['amount'], returns: 'void', group: 'Growing', help: 'Waters the plant in front of the cube. The number is added to the moisture in the soil.',
     run(world, [value], fail) {
       const amount = Math.trunc(Number(value));
       const { x, y } = ahead(world);
@@ -273,7 +297,7 @@ export const commands = {
     show: (value) => ({ name: 'showNumber', value }),
   },
   enterCode: {
-    params: ['int'], returns: 'void', group: 'Security', help: 'Types a code at the door in front of the cube. The right code opens it.',
+    params: ['int'], names: ['code'], returns: 'void', group: 'Security', help: 'Types a code at the door in front of the cube. The right code opens it.',
     run(world, [value], fail) {
       const code = Math.trunc(Number(value));
       const { x, y } = ahead(world);
@@ -286,9 +310,71 @@ export const commands = {
     },
   },
 
+  // --- Circuit board ----------------------------------------------------------------
+  pinMode: {
+    params: ['int', 'int'], names: ['pin', 'mode'], returns: 'void', group: 'Circuit board', help: 'Tells the board how a pin is used: OUTPUT, INPUT or INPUT_PULLUP. The first value is the pin.',
+    run(world, [pin, mode], fail) {
+      if (!world.board) fail('there is no circuit board on this level.');
+      const part = partOn(world.board, pin);
+      if (!part) fail(`nothing is connected to pin ${pin}.`);
+      if (!Object.values(PIN_MODES).includes(mode)) fail('the second value has to be OUTPUT, INPUT or INPUT_PULLUP.');
+      if (isInput(part) && mode === PIN_MODES.OUTPUT) fail(`pin ${pin} has a ${part.kind}. That is an input.`);
+      if (!isInput(part) && mode !== PIN_MODES.OUTPUT) fail(`pin ${pin} has a ${part.kind === 'led' ? 'lamp' : part.kind}. That needs OUTPUT.`);
+      world.board.modes[pin] = mode;
+      return null;
+    },
+  },
+  digitalWrite: {
+    params: ['int', 'int'], names: ['pin', 'value'], returns: 'void', group: 'Circuit board', help: 'Turns a pin on with HIGH or off with LOW.',
+    run: (world, [pin, value], fail) => writePin(world, pin, value ? 255 : 0, fail),
+  },
+  analogWrite: {
+    params: ['int', 'int'], names: ['pin', 'value'], returns: 'void', group: 'Circuit board', help: 'Sets how strong a pin shines, from 0 to 255.',
+    run(world, [pin, value], fail) {
+      if (value < 0 || value > 255) fail(`${Math.trunc(value)} is outside 0 to 255.`);
+      return writePin(world, pin, Math.trunc(value), fail);
+    },
+  },
+  digitalRead: {
+    params: ['int'], names: ['pin'], returns: 'int', group: 'Circuit board', help: 'Reads a button. With INPUT_PULLUP the answer is HIGH until the button is pressed, and then LOW.',
+    read(world, fail, [pin]) {
+      const part = connected(world, pin, true, fail);
+      if (part.kind !== 'button') fail(`pin ${pin} has a sensor with many values. Read it with analogRead(${pin}).`);
+      const mode = world.board.modes[pin];
+      if (mode === undefined) fail(`pin ${pin} isn't set up yet. Put pinMode(${pin}, INPUT_PULLUP); in setup().`);
+      if (mode === PIN_MODES.INPUT) fail(`with INPUT the pin floats when nobody presses the button, and gives random answers. Use INPUT_PULLUP.`);
+      return inputAt(part, world.board.time);
+    },
+  },
+  analogRead: {
+    params: ['int'], names: ['pin'], returns: 'int', group: 'Circuit board', help: 'Reads a sensor, from 0 to 4095.',
+    read(world, fail, [pin]) {
+      const part = connected(world, pin, true, fail);
+      if (part.kind === 'button') fail(`pin ${pin} has a button, which is only on or off. Read it with digitalRead(${pin}).`);
+      return inputAt(part, world.board.time);
+    },
+  },
+  delay: {
+    params: ['int'], names: ['ms'], returns: 'void', group: 'Circuit board', help: 'Waits for a number of milliseconds. 1000 is one second. Nothing else happens in the meantime.',
+    run(world, [value], fail) {
+      if (!world.board) fail('there is no circuit board on this level. Use wait() instead.');
+      const ms = Math.max(Math.trunc(value), 0);
+      const from = world.board.time;
+      if (!passTime(world.board, ms)) fail('', 'done');
+      return { name: 'passTime', ms: world.board.time - from };
+    },
+  },
+  millis: {
+    params: [], returns: 'int', group: 'Circuit board', help: 'Answers how many milliseconds have passed since the board started.',
+    read(world, fail) {
+      if (!world.board) fail('there is no circuit board on this level.');
+      return world.board.time;
+    },
+  },
+
   // --- Reporting --------------------------------------------------------------------
   report: {
-    params: ['int'], returns: 'void', group: 'Reporting', help: 'Shows a number on the cube\'s screen and sends it to the office.',
+    params: ['int'], names: ['number'], returns: 'void', group: 'Reporting', help: 'Shows a number on the cube\'s screen and sends it to the office.',
     run(world, [value]) {
       world.reported = Math.trunc(Number(value));
       return { name: 'report', value: world.reported };

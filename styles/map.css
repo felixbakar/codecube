@@ -53,6 +53,7 @@
 .chapter[data-theme="greenhouse"] { --post: #f2f4f0; --plank: #b98d5b; --box: #b5623c; --box-edge: #8e4627; --strip: #cf8058; }
 .chapter[data-theme="vault"] { --post: #7d8794; --plank: #565f6b; --box: #d9a52e; --box-edge: #a87b14; --strip: #f0c75a; }
 .chapter[data-theme="factory"] { --post: #2b6f69; --plank: #1f2529; --box: #cf7a2a; --box-edge: #9d5714; --strip: #eba45c; }
+.chapter[data-theme="bench"] { --post: #a5753f; --plank: #7a5229; --box: #17323a; --box-edge: #0b1c21; --strip: #d9a93c; }
 .rack { margin-bottom: 26px; border: solid var(--post); border-width: 0 9px; background: var(--sunken); }
 .stage-picture { display: block; width: calc(100% + 18px); max-width: none; height: auto; margin: 0 -9px; border-radius: 4px 4px 0 0; }
 .shelf {

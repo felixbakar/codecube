@@ -11,6 +11,7 @@ const PATTERNS = [
   ['Pick between many cases', 'switch (scan()) {\n  case RED:\n    left();\n    break;\n  case BLUE:\n    right();\n    break;\n  default:\n    forward();\n}'],
   ['Leave a loop early', 'for (int code = 0; code < 10; code++) {\n  enterCode(code);\n  if (!wallAhead()) {\n    break;\n  }\n}'],
   ['Remember yes or no', 'bool found = false;\nif (scan() == RED) {\n  found = true;\n}'],
+  ['A program for a circuit board', 'void setup() {\n  pinMode(5, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(5, HIGH);\n  delay(500);\n  digitalWrite(5, LOW);\n  delay(500);\n}'],
   ['Keep many values in a list', 'int plan[3] = {20, 35, 10};\nwater(plan[0]);\nplan[2] = 15;'],
   ['Make a command', 'void turnAround() {\n  left();\n  left();\n}'],
   ['Send a value to a function', 'void go(int steps) {\n  for (int i = 0; i < steps; i++) {\n    forward();\n  }\n}'],
@@ -28,7 +29,7 @@ export function helpView() {
     el('h2', {}, 'The cube\'s commands'),
     [...new Set(Object.values(commands).map((command) => command.group))].map((group) => el('section', {}, el('h3', {}, group),
       el('dl.reference', {}, Object.entries(commands).filter(([, command]) => command.group === group).flatMap(([name, command]) => [
-        el('dt', {}, `${name}(${command.params.map((type) => `${type} value`).join(', ')})`),
+        el('dt', {}, `${name}(${command.params.map((type, i) => `${type} ${command.names[i]}`).join(', ')})`),
         el('dd', {}, command.help),
       ])))),
     el('h2', {}, 'Patterns'),

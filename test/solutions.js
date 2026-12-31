@@ -23,6 +23,10 @@ const THREE_WAYS = `  switch (color) {
       break;
   }`;
 
+/** A program for the circuit board. */
+const sketch = (setup, body, top = '') => `${top}void setup() {\n  ${setup.join('\n  ')}\n}\nvoid loop() {\n${body}\n}`;
+const onOff = (test, pin) => `if (${test}) {\n  digitalWrite(${pin}, HIGH);\n} else {\n  digitalWrite(${pin}, LOW);\n}`;
+
 export const solutions = {
   forward: `${times(3, 'forward();')}\npickUp();`,
   turn: `${times(3, 'forward();')}\nleft();\n${times(2, 'forward();')}\npickUp();`,
@@ -193,4 +197,18 @@ report(count);`,
   'bubble-sort': BUBBLE_SORT,
   'fix-sort': BUBBLE_SORT,
   'exam-7': `int sum = 0;\nint count = 0;\nwhile (boxHere()) {\n  int color = scan();\n  sum += weigh();\n  count++;\n  pickUp();\n${THREE_WAYS}\n}\nreport(sum / count);`,
+
+  // The circuit board
+  'lights-on': sketch(['pinMode(5, OUTPUT);', 'digitalWrite(5, HIGH);'], ''),
+  blink: sketch(['pinMode(5, OUTPUT);'], 'digitalWrite(5, HIGH);\ndelay(500);\ndigitalWrite(5, LOW);\ndelay(500);'),
+  traffic: sketch(['pinMode(G, OUTPUT);', 'pinMode(Y, OUTPUT);', 'pinMode(R, OUTPUT);'], [['G', 1000], ['Y', 300], ['R', 1000]].map(([pin, ms]) => `digitalWrite(${pin}, HIGH);\ndelay(${ms});\ndigitalWrite(${pin}, LOW);`).join('\n'), 'const int G = 4;\nconst int Y = 5;\nconst int R = 6;\n'),
+  button: sketch(['pinMode(5, OUTPUT);', 'pinMode(9, INPUT_PULLUP);'], onOff('digitalRead(9) == LOW', 5)),
+  'night-light': sketch(['pinMode(5, OUTPUT);'], `int light = analogRead(0);\n${onOff('light < 1000', 5)}`),
+  dimmer: sketch(['pinMode(5, OUTPUT);'], 'int knob = analogRead(1);\nanalogWrite(5, knob / 16);'),
+  fade: sketch(['pinMode(5, OUTPUT);'], 'for (int i = 0; i <= 255; i += 5) {\n  analogWrite(5, i);\n  delay(20);\n}\nfor (int i = 255; i >= 0; i -= 5) {\n  analogWrite(5, i);\n  delay(20);\n}'),
+  toggle: sketch(['pinMode(5, OUTPUT);', 'pinMode(9, INPUT_PULLUP);'], 'int now = digitalRead(9);\nif (now == LOW && before == HIGH) {\n  on = !on;\n}\ndigitalWrite(5, on);\nbefore = now;', 'bool on = false;\nint before = HIGH;\n'),
+  flicker: sketch(['pinMode(5, OUTPUT);'], 'int light = analogRead(0);\nif (light < 900) {\n  digitalWrite(5, HIGH);\n}\nif (light > 1300) {\n  digitalWrite(5, LOW);\n}'),
+  millis: sketch(['pinMode(6, OUTPUT);', 'pinMode(4, OUTPUT);'], `${onOff('millis() / 300 % 2 == 0', 6)}\n${onOff('millis() / 500 % 2 == 0', 4)}`),
+  'fix-board': sketch(['pinMode(5, OUTPUT);', 'pinMode(9, INPUT_PULLUP);'], 'if (digitalRead(9) == LOW) {\n  digitalWrite(5, HIGH);\n  delay(200);\n  digitalWrite(5, LOW);\n  delay(200);\n}'),
+  'exam-8': sketch(['pinMode(5, OUTPUT);', 'pinMode(6, OUTPUT);'], `${onOff('analogRead(0) < 1200', 5)}\n${onOff('analogRead(1) < 1500', 6)}`),
 };
