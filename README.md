@@ -1,2 +1,47 @@
-# codecube
-CodeCube (Cc) – ett spel som lär ut C++. Skriv kod, styr kuben.
+# CodeCube
+
+A game that teaches C++. You write code, and the cube drives through a 3D warehouse.
+
+**Play: https://felixbakar.github.io/codecube/**
+
+No framework, no bundler and no dependencies. The browser loads the modules in `src/` as they are.
+
+## Where things live
+
+| Folder | What it does | Knows about |
+| --- | --- | --- |
+| `src/cpp/` | Reads and runs C++: lexer → parser → analyzer → interpreter | Nothing else |
+| `src/game/` | The world, the cube's commands, rules and stars | `cpp` |
+| `src/levels/` | Chapters and levels, plain data | Nothing else |
+| `src/scene/` | The 3D view: models, animations, shaders | `game` (cell sizes and random numbers) |
+| `src/ui/` | The screens: map, level, free floor, help, settings | All of the above |
+| `src/app/` | Storage, sound, routing, offline | Nothing else |
+| `styles/` | One file per area. Colors and fonts are in `tokens.css` | |
+| `test/` | Tests and one solution per level | |
+
+## How to change things
+
+| I want to… | Do this |
+| --- | --- |
+| Add a level | Add an object in `src/levels/chapterN.js` and a solution in `test/solutions.js`. See [the level guide](src/levels/README.md) |
+| Add a chapter | Create `src/levels/chapterN.js` and list it in `src/levels/index.js` |
+| Add a command for the cube | Add an entry in `src/game/commands.js`. The help page and the interpreter pick it up |
+| Add an animation | Add a function in `src/scene/animations.js` and return its name from the command |
+| Add a 3D model | Create a file in `src/scene/models/` and add its mesh in `src/scene/scene.js` |
+| Change an error message | Edit `src/cpp/messages.js` |
+| Change colors or fonts | Edit `styles/tokens.css` for the page, `src/scene/materials.js` for the 3D view |
+| Add something to C++ | Token in `lexer.js`, syntax in `parser.js`, checks in `analyzer.js`, behavior in `interpreter.js`, then a case in `test/cpp.test.js` |
+
+## Run it
+
+```sh
+npm test          # tests, no installation needed
+npm run build     # puts the site in dist/
+npx serve .       # or any static file server
+```
+
+## Publishing
+
+Every push to `main` runs the tests and then publishes to GitHub Pages. If a test fails, the old version stays online.
+
+For a new version: raise the number in `package.json` and `src/version.js`, and add a section at the top of `CHANGELOG.md`.

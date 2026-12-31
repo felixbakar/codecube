@@ -1,0 +1,184 @@
+import { CodeError } from './errors.js';
+import { msg } from './messages.js';
+
+const MAX_TICKS = 6000;
+const MAX_DEPTH = 60;
+const BREAK = { type: 'break' };
+const CONTINUE = { type: 'continue' };
+
+const convert = (type, value) => {
+  if (type === 'bool') return Boolean(value);
+  if (type === 'float' || type === 'double') return Number(value);
+  return Math.trunc(Number(value));
+};
+
+/**
+ * Runs an analyzed program against a world.
+ *
+ * This is a generator, so the caller decides the tempo: it yields
+ *   { line, variables, action }
+ * after every step. `action` is set when the cube did something that should be
+ * animated. A plain loop over the generator runs the program instantly, which
+ * is how the hidden test worlds are checked.
+ */
+export function* execute(program, world, commands) {
+  const functions = new Map(program.functions.map((fn) => [fn.name, fn]));
+  const globals = new Map();
+  let scopes = [globals];
+  let ticks = 0;
+  let depth = 0;
+
+  const tick = (line) => { if (++ticks > MAX_TICKS) throw new CodeError(line, msg.endless(), 'endless'); };
+  const find = (name) => {
+    for (let i = scopes.length - 1; i >= 0; i--) if (scopes[i].has(name)) return scopes[i].get(name);
+    return null;
+  };
+  const snapshot = () => {
+    const variables = {};
+    for (const scope of scopes) for (const [name, slot] of scope) variables[name] = slot.value;
+    return variables;
+  };
+  const event = (line, action = null) => ({ line, variables: snapshot(), action });
+
+  function* callFunction(node, args) {
+    const fn = functions.get(node.name);
+    if (++depth > MAX_DEPTH) throw new CodeError(node.line, msg.tooDeep(fn.name), 'runtime');
+    const outer = scopes;
+    scopes = [globals, new Map(fn.params.map((p, i) => [p.name, { type: p.varType, value: convert(p.varType, args[i]) }]))];
+    yield event(node.line);
+    const result = yield* list(fn.body.body);
+    scopes = outer;
+    depth--;
+    if (fn.returnType === 'void' || fn.name === 'main') return 0;
+    if (result?.type !== 'return') throw new CodeError(fn.line, msg.noReturnReached(fn.name), 'runtime');
+    return convert(fn.returnType, result.value);
+  }
+
+  function* evaluate(node) {
+    switch (node.type) {
+      case 'Literal': return node.value;
+      case 'Name': {
+        const slot = find(node.name);
+        if (!slot || slot.value === undefined) throw new CodeError(node.line, msg.noValueYet(node.name), 'runtime');
+        return slot.value;
+      }
+      case 'Call': {
+        tick(node.line);
+        const args = [];
+        for (const arg of node.args) args.push(yield* evaluate(arg));
+        if (functions.has(node.name)) return yield* callFunction(node, args);
+        const command = commands[node.name];
+        if (command.read) return command.read(world);
+        const action = command.run(world, args, (message, kind = 'runtime') => { throw new CodeError(node.line, message, kind); });
+        yield event(node.line, action);
+        return 0;
+      }
+      case 'Unary': {
+        const value = yield* evaluate(node.value);
+        return node.op === '!' ? !value : -value;
+      }
+      case 'Binary': return yield* binary(node);
+      default: throw new Error(`Unknown expression ${node.type}`);
+    }
+  }
+
+  function* binary(node) {
+    const left = yield* evaluate(node.left);
+    if (node.op === '&&') return Boolean(left) && Boolean(yield* evaluate(node.right));
+    if (node.op === '||') return Boolean(left) || Boolean(yield* evaluate(node.right));
+    const a = Number(left);
+    const b = Number(yield* evaluate(node.right));
+    switch (node.op) {
+      case '+': return a + b;
+      case '-': return a - b;
+      case '*': return a * b;
+      case '==': return a === b;
+      case '!=': return a !== b;
+      case '<': return a < b;
+      case '>': return a > b;
+      case '<=': return a <= b;
+      case '>=': return a >= b;
+      default:
+        if (b === 0) throw new CodeError(node.line, msg.divideByZero(), 'runtime');
+        if (node.op === '%') return a % b;
+        return node.valueType === 'float' ? a / b : Math.trunc(a / b);
+    }
+  }
+
+  function* list(body) {
+    for (const node of body) {
+      const signal = yield* statement(node);
+      if (signal) return signal;
+    }
+    return null;
+  }
+
+  function* scoped(work) {
+    scopes.push(new Map());
+    const signal = yield* work();
+    scopes.pop();
+    return signal;
+  }
+
+  /** Runs a loop body once. Returns a signal that should end the loop, if any. */
+  function* loopBody(node) {
+    const signal = yield* scoped(() => statement(node.body));
+    return signal === CONTINUE ? null : signal;
+  }
+
+  function* statement(node) {
+    tick(node.line);
+    switch (node.type) {
+      case 'Block': return yield* scoped(() => list(node.body));
+      case 'Group': return yield* list(node.body);
+      case 'Expression': yield* evaluate(node.value); return null;
+      case 'Declare': {
+        const value = node.value ? convert(node.varType, yield* evaluate(node.value)) : undefined;
+        scopes[scopes.length - 1].set(node.name, { type: node.varType, value });
+        yield event(node.line);
+        return null;
+      }
+      case 'Assign': {
+        const value = yield* evaluate(node.value);
+        const slot = find(node.name);
+        slot.value = convert(slot.type, value);
+        yield event(node.line);
+        return null;
+      }
+      case 'If': {
+        const test = yield* evaluate(node.test);
+        yield event(node.line);
+        if (test) return yield* scoped(() => statement(node.then));
+        return node.otherwise ? yield* scoped(() => statement(node.otherwise)) : null;
+      }
+      case 'While':
+        while (yield* evaluate(node.test)) {
+          tick(node.line);
+          yield event(node.line);
+          const signal = yield* loopBody(node);
+          if (signal === BREAK) break;
+          if (signal) return signal;
+        }
+        return null;
+      case 'For':
+        return yield* scoped(function* () {
+          if (node.init) yield* statement(node.init);
+          while (!node.test || (yield* evaluate(node.test))) {
+            tick(node.line);
+            const signal = yield* loopBody(node);
+            if (signal === BREAK) break;
+            if (signal) return signal;
+            if (node.update) yield* statement(node.update);
+          }
+          return null;
+        });
+      case 'Break': return BREAK;
+      case 'Continue': return CONTINUE;
+      case 'Return': return { type: 'return', value: node.value ? yield* evaluate(node.value) : 0 };
+      default: throw new Error(`Unknown statement ${node.type}`);
+    }
+  }
+
+  const signal = yield* list(program.body);
+  if (!signal && functions.has('main')) yield* callFunction({ name: 'main', line: functions.get('main').line }, []);
+}

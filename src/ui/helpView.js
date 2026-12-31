@@ -1,0 +1,36 @@
+import { el, icon } from '../app/dom.js';
+import { commands } from '../game/commands.js';
+
+const PATTERNS = [
+  ['Repeat a number of times', 'for (int i = 0; i < 3; i++) {\n  forward();\n}'],
+  ['Repeat until something happens', 'while (!wallAhead()) {\n  forward();\n}'],
+  ['Choose', 'if (boxHere()) {\n  pickUp();\n} else {\n  forward();\n}'],
+  ['Remember a number', 'int count = 0;\ncount++;\ncount = count + 2;'],
+  ['Make a command', 'void turnAround() {\n  left();\n  left();\n}'],
+  ['Send a value to a function', 'void go(int steps) {\n  for (int i = 0; i < steps; i++) {\n    forward();\n  }\n}'],
+  ['Get an answer from a function', 'int twice(int n) {\n  return n * 2;\n}'],
+];
+const OPERATORS = [
+  ['==  !=', 'equal, not equal'], ['<  >  <=  >=', 'less, greater'], ['&&  ||  !', 'and, or, not'],
+  ['+  -  *  /', 'plus, minus, times, divided by'], ['%', 'what is left after a division'], ['++  --', 'add one, take away one'],
+];
+
+/** Reference page. The command list comes straight from the command registry. */
+export function helpView() {
+  const element = el('main.page', {},
+    el('header.bar', {}, el('a.icon-link', { href: '#/', 'aria-label': 'All levels' }, icon('back')), el('h1', {}, 'Commands and C++')),
+    el('h2', {}, 'The cube\'s commands'),
+    el('dl.reference', {}, Object.entries(commands).flatMap(([name, command]) => [
+      el('dt', {}, `${name}(${command.params.map((type) => `${type} value`).join(', ')})`),
+      el('dd', {}, command.help),
+    ])),
+    el('h2', {}, 'Patterns'),
+    PATTERNS.map(([title, code]) => el('section.pattern', {}, el('h3', {}, title), el('pre', {}, code))),
+    el('h2', {}, 'Operators'),
+    el('dl.reference', {}, OPERATORS.flatMap(([sign, meaning]) => [el('dt', {}, sign), el('dd', {}, meaning)])),
+    el('h2', {}, 'What real C++ does differently'),
+    el('p', {}, 'The game runs a small part of C++. Loops, choices, variables and functions work the same way in real C++, but there the program always starts in a function called main:'),
+    el('pre', {}, 'int main() {\n  forward();\n  return 0;\n}'),
+    el('p', {}, 'You can write main in the game too. Commands like forward() belong to the cube, so they only exist here.'));
+  return { element, title: 'Commands and C++' };
+}

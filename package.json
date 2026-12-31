@@ -1,0 +1,13 @@
+{
+  "name": "codecube",
+  "version": "0.1.0",
+  "description": "A game that teaches C++. Write code, drive the cube.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "build": "node scripts/build.js",
+    "check": "npm test && npm run build"
+  },
+  "engines": { "node": ">=20" }
+}

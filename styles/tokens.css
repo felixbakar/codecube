@@ -1,0 +1,54 @@
+/* Colors come from the warehouse floor: concrete, rack steel, beams, cardboard and machine yellow. */
+:root {
+  color-scheme: light dark;
+  --concrete: #dfe3e5;
+  --surface: #ffffff;
+  --sunken: #cfd5d8;
+  --ink: #15202a;
+  --ink-soft: #4b5964;
+  --line: #b4bdc3;
+  --steel: #1747a6;
+  --beam: #e2601a;
+  --cardboard: #c08a56;
+  --cardboard-edge: #9c6c3f;
+  --tape: #dcb887;
+  --paper: #fdfcf8;
+  --paper-ink: #15202a;
+  --go: #f5b70a;
+  --go-ink: #1d1600;
+  --good: #0f7a54;
+  --bad: #b3261e;
+  --bad-surface: #fbe3e1;
+  --warn-surface: #fdf0c8;
+  --warn-ink: #5c4300;
+  --running: #fff0b8;
+
+  /* DIN is the lettering on road signs, machines and shelf labels. */
+  --display: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+  --code-line: 28px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --concrete: #18212a;
+    --surface: #222d37;
+    --sunken: #111920;
+    --ink: #e9eef1;
+    --ink-soft: #a9b6bf;
+    --line: #3c4a55;
+    --steel: #3f74dd;
+    --beam: #d2601f;
+    --cardboard: #a37245;
+    --cardboard-edge: #7d5530;
+    --tape: #c09a69;
+    --paper: #ece8de;
+    --good: #4bc796;
+    --bad: #ff9d94;
+    --bad-surface: #46211f;
+    --warn-surface: #42371a;
+    --warn-ink: #ffe08a;
+    --running: #4a4120;
+  }
+}

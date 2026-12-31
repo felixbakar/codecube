@@ -1,0 +1,75 @@
+.level .bar h1 { display: flex; align-items: baseline; gap: 10px; }
+.level .bar .number { color: var(--steel); }
+.task { font-size: 18px; line-height: 1.45; }
+.rules { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 0; padding: 0; color: var(--ink-soft); }
+.rules li { margin-left: 18px; }
+.rules code { color: var(--ink); font-size: 15px; }
+.learn { margin-top: 10px; border-left: 4px solid var(--steel); padding: 2px 0 2px 12px; }
+.learn summary { min-height: 32px; font: 700 18px/32px var(--display); cursor: pointer; }
+.learn p { margin-bottom: 8px; }
+
+.workbench { margin-top: 12px; scroll-margin-top: 0; }
+.stage-column { position: sticky; top: 0; z-index: 2; background: var(--concrete); padding-bottom: 4px; }
+body.typing .stage-column { position: static; } /* the keyboard needs the room */
+.stage { margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left))); background: #73787f; }
+.scene { display: block; width: 100%; aspect-ratio: 1.3; touch-action: pan-y; }
+.readout { display: flex; justify-content: space-between; gap: 12px; min-height: 28px; padding-top: 4px; font-size: 15px; color: var(--ink-soft); }
+.variables { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 14px; font-family: var(--code); font-size: 14px; color: var(--ink); }
+
+.code-column { display: grid; gap: 10px; }
+.message { padding: 10px 14px; background: var(--surface); border-radius: 4px; }
+.message[data-tone="error"] { background: var(--bad-surface); color: var(--bad); }
+.message[data-tone="warning"] { background: var(--warn-surface); color: var(--warn-ink); }
+
+.after:empty { display: none; }
+.result { display: grid; gap: 12px; padding: 14px; background: var(--surface); border-top: 6px solid var(--good); border-radius: 0 0 4px 4px; }
+.goals { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.goals li { display: flex; gap: 8px; align-items: flex-start; color: var(--ink-soft); }
+.goals li.earned { color: var(--ink); }
+.goals .star { margin-top: 3px; }
+
+.command-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.command {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-family: var(--code);
+  font-size: 14px;
+  text-align: left;
+}
+.command:active { background: var(--running); }
+
+.tools { display: flex; justify-content: space-between; }
+.tool { display: grid; place-items: center; width: 48px; height: 44px; background: none; border: 0; border-radius: 6px; color: var(--ink); }
+.tool:active { background: var(--sunken); }
+.controls {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  background: var(--concrete);
+}
+.controls .go { font-size: 18px; }
+.speed { min-width: 60px; font-variant-numeric: tabular-nums; }
+
+.palette { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.palette button { min-height: 44px; padding: 6px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.palette button[aria-pressed="true"] { background: var(--steel); border-color: var(--steel); color: #fff; }
+
+@media (min-width: 900px) {
+  .level { max-width: 72rem; }
+  .workbench { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .stage { margin: 0; border-radius: 4px; overflow: hidden; }
+  body.typing .stage-column { position: sticky; }
+  .task, .learn { max-width: 44rem; }
+}
+/* A phone lying down: keep the picture small enough to see the code too. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .stage-column { position: static; }
+}

@@ -1,0 +1,29 @@
+.editor { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.symbols { display: flex; overflow-x: auto; background: var(--sunken); }
+.symbols button { flex: 1 0 auto; min-width: 38px; height: 42px; padding: 0 6px; background: none; border: 0; font: 600 17px/1 var(--code); }
+.symbols button:active { background: var(--running); }
+.editor-body { display: flex; }
+.gutter { flex: none; width: 38px; padding: 8px 0; border-right: 1px solid var(--line); text-align: center; font: 13px/var(--code-line) var(--code); color: var(--ink-soft); }
+.gutter span { display: block; }
+.gutter .current { background: var(--steel); color: #fff; font-weight: 600; }
+.code-area { position: relative; flex: 1; min-width: 0; }
+.code {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: calc(var(--lines) * var(--code-line) + 16px);
+  margin: 0;
+  padding: 8px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  resize: none;
+  overflow: auto hidden;
+  white-space: pre;
+  font: 16px/var(--code-line) var(--code); /* 16px or more, or iPhones zoom in */
+}
+.editor:focus-within { border-color: var(--steel); }
+.line-bar { position: absolute; left: 0; right: 0; top: calc(8px + var(--line) * var(--code-line)); height: var(--code-line); }
+.line-bar.running { background: var(--running); }
+.line-bar.error { background: var(--bad-surface); }
