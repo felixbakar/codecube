@@ -5,7 +5,7 @@ import { SURFACE } from './materials.js';
 
 const ATTRIBUTES = [['aPosition', 3, 0], ['aNormal', 3, 12], ['aColor', 3, 24], ['aMaterial', 1, 36]];
 const UNIFORMS = [
-  'uCamera', 'uModel', 'uLight', 'uShadow', 'uEye', 'uFace', 'uBeacon', 'uCube', 'uAltitude', 'uFloorAlpha', 'uFloorKind',
+  'uCamera', 'uModel', 'uLight', 'uShadow', 'uEye', 'uFace', 'uBeacon', 'uCube', 'uAltitude', 'uFloorAlpha', 'uFloorKind', 'uMirror',
   'uFloorDark', 'uFloorLight', 'uSun', 'uSky', 'uGround', 'uFog', 'uHoles', 'uHoleCount',
 ];
 const STRIDE = 40;
@@ -113,7 +113,9 @@ export class Renderer {
     gl.uniform1f(u.uHoleCount, holes.length);
     if (mirrored) {
       const mirror = scale(1, -1, 1);
+      gl.uniform1f(u.uMirror, 1);
       for (const item of items) this.#draw(this.surfaces, item.mesh, multiply(mirror, item.matrix));
+      gl.uniform1f(u.uMirror, 0);
       gl.clear(gl.DEPTH_BUFFER_BIT);
     }
     gl.enable(gl.BLEND);

@@ -2,6 +2,24 @@
 
 All notable changes to CodeCube. Newest first.
 
+## 0.3.0 (2026-12-31)
+
+### Added
+- Two new chapters with 22 levels, each in a place of its own:
+  - The vault: lasers that go on and off, doors with codes, screens and pressure plates. Teaches waiting, `bool`, `break`, and splitting numbers with `/` and `%`.
+  - The sorting line: conveyor belts, bins, and parcels that arrive one at a time. Teaches `switch`, counting with a list, and sorting. You write a real bubble sort, and the cube carries it out.
+- 7 new commands: `wait()`, `laserAhead()`, `readScreen()`, `enterCode()`, `weigh()`, `weighAhead()` and `swap()`. `colorAhead()` reads parcels and bins too.
+- `switch`, `case` and `default` in C++, with explanations for the usual mistakes.
+- 22 new parts for the farm, on the other side of a new road: a pasture with animals, a garage, a tractor and a hot-air balloon. The camera steps back when the farm gets there.
+- The free floor has two new places, and lasers, belts and bins.
+- More symbols above the code: `[]`, `:`, `&&` and `||`. Swipe the row to see them.
+
+### Changed
+- Parcels are drawn bigger or smaller depending on their weight.
+
+### Fixed
+- What is under the floor no longer shows up in its reflection.
+
 ## 0.2.1 (2026-12-31)
 
 ### Fixed

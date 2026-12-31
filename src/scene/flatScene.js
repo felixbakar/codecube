@@ -1,10 +1,10 @@
-import { blueprintMistakes, COLS, heightAt, ROWS } from '../game/world.js';
+import { blueprintMistakes, COLS, heightAt, isLaserOn, ROWS } from '../game/world.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const MS = { forward: 420, back: 420, turn: 340, pickUp: 520, drop: 520, report: 700, build: 420, dig: 420, water: 520 };
+const MS = { forward: 420, back: 420, turn: 340, pickUp: 520, drop: 520, report: 700, build: 420, dig: 420, water: 520, swap: 600, enterCode: 600 };
 const FACE = { calm: '#40f2ff', cheer: '#59ff73', crash: '#ff3826', puzzled: '#ffbf33' };
 const PAINT = ['#c08a56', '#bd1f1a', '#248a45', '#1f58bd'];
-const GROUND = { warehouse: '#b9bfc3', site: '#b99872', town: '#9a9da2', greenhouse: '#cdb999' };
+const GROUND = { warehouse: '#b9bfc3', site: '#b99872', town: '#9a9da2', greenhouse: '#cdb999', vault: '#8b95a3', factory: '#aab5b0' };
 
 function draw(name, attributes, ...children) {
   const node = document.createElementNS(SVG, name);
@@ -51,8 +51,8 @@ export class FlatScene {
   }
 
   perform(action, world, done) {
-    const { name, value } = typeof action === 'string' ? { name: action } : action;
-    const ms = (MS[name] ?? 300) / this.speed();
+    const { name, value, path } = typeof action === 'string' ? { name: action } : action;
+    const ms = ((MS[name] ?? 300) + ((path?.length ?? 1) - 1) * 160) / this.speed();
     this.#paint(world);
     this.#place(world, ms);
     this.number.textContent = value ?? (world.altitude ? `↑${world.altitude}` : '');
@@ -88,10 +88,33 @@ export class FlatScene {
       parts.push(square(x, y, 0.9, { fill: 'none', stroke: color, 'stroke-width': 0.06 }), label(x + 0.28, y - 0.2, plan.height, { 'font-size': 0.24, fill: color }));
     }
     if (world.pad && world.pad.x === x && world.pad.y === y) parts.push(draw('circle', { cx: x, cy: y, r: 0.34, fill: '#333940', stroke: '#33ff8c', 'stroke-width': 0.05 }));
+    const belt = here(world.belts) ?? (world.feed && x === world.feed.x && y < world.feed.y ? { dir: 1 } : null);
+    if (belt) parts.push(square(x, y, 0.96, { fill: '#23272b' }), draw('path', { d: 'M-.2-.24l.24.24-.24.24M.06-.24l.24.24-.24.24', fill: 'none', stroke: '#f5b70a', 'stroke-width': 0.07, transform: `translate(${x} ${y}) rotate(${belt.dir * 90})` }));
+    const bin = here(world.bins);
+    if (bin) {
+      const colors = (bin.colors ?? []).map((color) => PAINT[color]);
+      parts.push(square(x, y, 0.86, { fill: colors[0] ?? '#8d969d' }), colors[1] ? draw('rect', { x, y: y - 0.43, width: 0.43, height: 0.86, fill: colors[1] }) : '', square(x, y, 0.56, { fill: '#15202a' }), label(x, y + 0.1, bin.count, { fill: '#fff' }));
+    }
+    const screen = here(world.screens);
+    if (screen) parts.push(square(x, y, 0.8, { fill: '#0b1016', stroke: '#cdd6de', 'stroke-width': 0.05 }), label(x, y + 0.12, screen.value, { fill: '#ffc13d', 'font-size': 0.38 }));
+    const plate = here(world.plates);
+    if (plate) parts.push(square(x, y, 0.7, { fill: '#dfe4e8' }), draw('circle', { cx: x, cy: y, r: 0.2, fill: 'none', stroke: world.doors.some((d) => d.id === plate.id && d.open) ? '#0f7a54' : '#d98a00', 'stroke-width': 0.07 }));
+    const door = here(world.doors);
+    if (door) parts.push(door.open ? square(x, y, 0.86, { fill: 'none', stroke: '#33d17a', 'stroke-width': 0.06 }) : square(x, y, 0.88, { fill: '#5b6673', stroke: '#e0382c', 'stroke-width': 0.07 }), door.open ? '' : draw('path', { d: `M${x - 0.18} ${y}h.36M${x} ${y - 0.18}v.36`, stroke: '#e7c566', 'stroke-width': 0.08 }));
+    const laser = here(world.lasers);
+    if (laser) {
+      const on = isLaserOn(world, laser);
+      for (const a of [-0.38, 0.38]) for (const b of [-0.38, 0.38]) parts.push(square(x + a, y + b, 0.14, { fill: '#23272b' }));
+      if (on) parts.push(square(x, y, 0.7, { fill: '#e0382c55', stroke: '#e0382c', 'stroke-width': 0.05 }), draw('path', { d: `M${x - 0.35} ${y - 0.12}h.7M${x - 0.35} ${y + 0.12}h.7`, stroke: '#e0382c', 'stroke-width': 0.05 }));
+    }
     const plant = here(world.plants);
     if (plant) parts.push(draw('circle', { cx: x, cy: y, r: 0.36, fill: plant.soil < world.healthy[0] ? '#a08a3c' : '#2f7a2b' }), label(x, y + 0.1, plant.soil, { fill: '#fff' }));
     const box = here(world.boxes);
-    if (box) parts.push(square(x, y, 0.4, { fill: PAINT[box.color], stroke: '#fff', 'stroke-width': 0.02 }));
+    if (box) {
+      const size = world.order ? 0.4 + box.weight * 0.009 : 0.4;
+      parts.push(square(x, y, size, { fill: PAINT[box.color], stroke: '#fff', 'stroke-width': 0.02 }));
+      if (world.order) parts.push(label(x, y + 0.09, box.weight, { fill: '#fff', 'font-size': 0.26 }));
+    }
     return parts;
   }
 

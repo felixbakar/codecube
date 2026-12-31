@@ -1,10 +1,11 @@
-import { blueprintMistakes, COLS, heightAt, ROWS } from '../game/world.js';
+import { blueprintMistakes, COLS, heightAt, isLaserOn, ROWS } from '../game/world.js';
 import { createRandom } from '../game/random.js';
 import { CubeActor } from './actor.js';
-import { animations, CUBE_SCALE } from './animations.js';
+import { animations, CUBE_SCALE, inFrontOf, parcelSize } from './animations.js';
 import { MOOD, PAINT } from './materials.js';
-import { chain, clamp, scale, translate, turnY } from './math.js';
+import { chain, clamp, mix, scale, smooth, translate, turnY } from './math.js';
 import * as blocks from './models/blocks.js';
+import * as machines from './models/machines.js';
 import { addPad } from './models/obstacles.js';
 import { dryPlant, healthyPlant, pot, POT_TOP } from './models/nature.js';
 import { parcel } from './models/parcel.js';
@@ -12,6 +13,8 @@ import { stages } from './stages/index.js';
 import { orbit } from './view.js';
 
 const { BLOCK } = blocks;
+const BELT_TOP = 0.06;
+const QUEUE_STEP = 0.52; // room for each parcel that waits to arrive
 const camera = orbit({ target: [2.5, 0.2, 1.24], distance: 16.7, pitch: 0.84, halfAngleTan: Math.tan(0.17), aspect: 1.24 });
 
 /**
@@ -40,6 +43,10 @@ export class Scene {
       posts: [mesh(blocks.posts(false)), mesh(blocks.posts(true))],
       cross: [mesh(blocks.cross(false)), mesh(blocks.cross(true))],
       pot: mesh(pot), healthy: mesh(healthyPlant), dry: mesh(dryPlant),
+      door: mesh(machines.door), doorLight: [mesh(machines.doorLight('red')), mesh(machines.doorLight('green'))],
+      plate: [mesh(machines.plate(false)), mesh(machines.plate(true))],
+      laserPosts: mesh(machines.laserPosts), laserBeams: mesh(machines.laserBeams),
+      belt: mesh(machines.beltBase), slats: mesh(machines.slats),
     };
   }
 
@@ -48,7 +55,7 @@ export class Scene {
     this.stage = stages[theme];
     this.world = world;
     if (!this.stageMeshes.has(theme)) {
-      this.stageMeshes.set(theme, { surroundings: this.view.renderer.mesh(this.stage.surroundings), block: this.view.renderer.mesh(this.stage.block) });
+      this.stageMeshes.set(theme, { surroundings: this.view.renderer.mesh(this.stage.surroundings), block: this.view.renderer.mesh(this.stage.block), parcel: this.stage.parcel ? this.view.renderer.mesh(this.stage.parcel) : null });
     }
     this.fixed = this.stageMeshes.get(theme);
     if (this.props) this.view.renderer.remove(this.props);
@@ -60,9 +67,17 @@ export class Scene {
       stacks: world.blocks.map((b) => ({ x: b.x, z: b.y, height: b.height, color: b.color })),
       plants: world.plants.map((p) => ({ x: p.x, z: p.y, health: p.soil < Math.min(world.healthy[0], 40) ? 0 : 1 })),
       parcels: [
-        ...world.boxes.map((box, i) => ({ cellX: box.x, cellY: box.y, color: box.color, x: box.x, z: box.y, y: Math.max(heightAt(world, box.x, box.y), 0) * BLOCK + 0.112, spin: ((i * 1.7) % 1 - 0.5) * 0.16, scale: 1, carried: false })),
-        ...world.carried.map((p, i) => ({ color: p.color, x: 0, y: 0.65 + i * 0.199, z: 0, spin: 0, scale: 1, carried: true })),
+        ...world.boxes.map((box, i) => {
+          const size = parcelSize(box.weight);
+          const underCube = box.x === world.x && box.y === world.y && !world.altitude;
+          const place = underCube ? inFrontOf(world.x, world.y, world.angle) : { x: box.x, z: box.y };
+          return { cellX: box.x, cellY: box.y, color: box.color, ...place, y: Math.max(heightAt(world, box.x, box.y), 0) * BLOCK + 0.112 * size, spin: ((i * 1.7) % 1 - 0.5) * 0.16, scale: size, carried: false };
+        }),
+        ...world.carried.map((p, i) => ({ color: p.color, x: 0, y: 0.65 + i * 0.199, z: 0, spin: 0, scale: parcelSize(p.weight), carried: true })),
+        ...(world.feed?.queue ?? []).map((p, i) => ({ waiting: true, color: p.color, x: world.feed.x, z: world.feed.y - 0.85 - i * QUEUE_STEP, y: BELT_TOP + 0.112 * parcelSize(p.weight), spin: 0, scale: parcelSize(p.weight), carried: false })),
       ],
+      ...this.#machineState(world),
+      belts: 0,
       gaze: () => this.#gaze(),
     });
     this.pose.look = this.#gaze();
@@ -72,6 +87,7 @@ export class Scene {
   perform(action, world, done) {
     const { name, ...data } = typeof action === 'string' ? { name: action } : action;
     this.world = world;
+    this.machinesBefore = this.pose.doors.map((door) => door.open);
     Object.assign(this.pose, { number: null, badge: false, loose: [], mood: MOOD.calm });
     this.#play(animations[name](this.pose, world, data), { running: true, done });
   }
@@ -104,9 +120,11 @@ export class Scene {
     ];
     const upper = this.cube.upper(pose);
     for (const p of pose.parcels) {
-      const mesh = meshes.parcels[p.color];
+      if (p.waiting && p.z < -1.3) continue; // still behind the wall
+      const mesh = p.color === 0 && fixed.parcel ? fixed.parcel : meshes.parcels[p.color];
+      const size = p.scale / CUBE_SCALE;
       items.push(p.carried
-        ? { mesh, matrix: chain(upper, translate(p.x, p.y, 0), scale(1 / CUBE_SCALE, 1 / CUBE_SCALE, 1 / CUBE_SCALE)) }
+        ? { mesh, matrix: chain(upper, translate(p.x, p.y, 0), scale(size, size, size)) }
         : { mesh, matrix: chain(translate(p.x, p.y, p.z), turnY(p.spin), scale(p.scale, p.scale, p.scale)) });
     }
     for (const stack of pose.stacks) this.#addStack(items, stack);
@@ -115,6 +133,7 @@ export class Scene {
       const mesh = thing.mesh === 'block' ? fixed.block : meshes[thing.mesh];
       items.push({ mesh, matrix: chain(translate(thing.x, thing.y, thing.z), scale(thing.scale, thing.scale, thing.scale)) });
     }
+    this.#addMachines(items);
     this.#addBlueprint(items);
     return items;
   }
@@ -123,6 +142,9 @@ export class Scene {
   #addProps(shape, world) {
     const random = createRandom(7);
     for (const wall of world.walls) (wall.low ? this.stage.low : this.stage.rack)(shape, wall.x, wall.y, random);
+    for (const { x, y, value } of world.screens) machines.screen(value)(moved(shape, x, y));
+    for (const { x, y, colors } of world.bins) machines.bin(colors)(moved(shape, x, y));
+    if (world.feed) machines.feedHatch(shape, world.feed.x);
     if (world.pad) addPad(shape, world.pad.x, world.pad.y, Math.max(heightAt(world, world.pad.x, world.pad.y), 0) * BLOCK + (this.stage.hasRoofs && heightAt(world, world.pad.x, world.pad.y) > 0 ? 0.045 : 0));
   }
 
@@ -138,6 +160,42 @@ export class Scene {
     const show = (mesh, size) => { if (size > 0.02) items.push({ mesh, matrix: chain(translate(x, POT_TOP, z), turnY(x * 1.9 + z), scale(size, size, size)) }); };
     show(meshes.dry, health < 0.5 ? 1 - health * 0.6 : 0);
     show(meshes.healthy, health >= 0.5 ? 0.55 + health * 0.45 : 0);
+  }
+
+  #machineState(world) {
+    return {
+      doors: world.doors.map((door) => ({ x: door.x, z: door.y, open: door.open ? 1 : 0 })),
+      lasers: world.lasers.map((laser) => ({ x: laser.x, z: laser.y, on: isLaserOn(world, laser) })),
+      plates: world.plates.map((plate) => ({ x: plate.x, z: plate.y, pressed: world.doors.some((door) => door.id === plate.id && door.open) })),
+    };
+  }
+
+  #addMachines(items) {
+    const { meshes, pose, world } = this;
+    for (const { x, z, open } of pose.doors) {
+      const y = -open * (machines.DOOR_HEIGHT + 0.05);
+      if (open < 1) items.push({ mesh: meshes.door, matrix: translate(x, y, z) });
+      items.push({ mesh: meshes.doorLight[open > 0 ? 1 : 0], noShadow: true, matrix: translate(x, open > 0 ? 0.02 : machines.DOOR_HEIGHT + 0.01, z) });
+    }
+    for (const { x, z, pressed } of pose.plates) items.push({ mesh: meshes.plate[pressed ? 1 : 0], matrix: translate(x, 0, z) });
+    for (const { x, z, on } of pose.lasers) {
+      items.push({ mesh: meshes.laserPosts, matrix: translate(x, 0, z) });
+      if (on) items.push({ mesh: meshes.laserBeams, noShadow: true, matrix: translate(x, 0, z) });
+    }
+    const belts = world.belts.map((belt) => ({ x: belt.x, z: belt.y, dir: belt.dir }));
+    if (world.feed) for (let z = world.feed.y - 1; z >= -1; z--) belts.push({ x: world.feed.x, z, dir: 1 });
+    for (const { x, z, dir } of belts) {
+      const place = chain(translate(x, 0, z), turnY((dir * Math.PI) / 2));
+      items.push({ mesh: meshes.belt, matrix: place }, { mesh: meshes.slats, noShadow: true, matrix: chain(place, translate(pose.belts, 0, 0)) });
+    }
+  }
+
+  /** Doors, lasers and belts move by themselves while the cube does something. */
+  #runMachines(t, now) {
+    const { pose, world } = this;
+    pose.belts = (now * 0.0011) % machines.SLAT_STEP;
+    pose.doors.forEach((door, i) => { if (world.doors[i].open) door.open = mix(this.machinesBefore[i], 1, smooth(clamp((t - 0.4) / 0.6, 0, 1))); });
+    if (t > 0.9) { const { lasers, plates } = this.#machineState(world); Object.assign(pose, { lasers, plates }); }
   }
 
   #addBlueprint(items) {
@@ -159,6 +217,7 @@ export class Scene {
       ms: ms / (running ? this.speed() : 1),
       frame: (t, now) => {
         frame(t);
+        if (running) this.#runMachines(t, now);
         this.pose.spin = now * 0.045;
         this.beaconOn = running && Math.floor(now / 220) % 2 === 0;
       },
@@ -171,4 +230,13 @@ export class Scene {
     const turn = Math.PI / 2 - this.view.yaw - (this.pose.angle * Math.PI) / 180;
     return clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -1.15, 1.15);
   }
+}
+
+/** Builds a model somewhere else than at the origin. */
+function moved(shape, dx, dz) {
+  return {
+    box: (at, size, look) => shape.box([at[0] + dx, at[1], at[2] + dz], size, look),
+    cylinder: (at, ...rest) => shape.cylinder([at[0] + dx, at[1], at[2] + dz], ...rest),
+    quad: (...args) => shape.quad(...args.slice(0, 4).map(([x, y, z]) => [x + dx, y, z + dz]), args[4]),
+  };
 }

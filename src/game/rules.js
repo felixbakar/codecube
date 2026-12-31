@@ -1,7 +1,7 @@
 import { execute, CodeError } from '../cpp/index.js';
 import { commands, constants } from './commands.js';
 import { createRandom } from './random.js';
-import { blueprintMistakes, boxAt, createWorld, isLanded, isOnPad } from './world.js';
+import { blueprintMistakes, boxAt, createWorld, isInOrder, isLanded, isOnPad } from './world.js';
 
 const HIDDEN_WORLDS = 30;
 
@@ -12,7 +12,10 @@ export const NEEDS = {
   while: 'a while loop',
   if: 'an if',
   else: 'an else',
+  switch: 'a switch',
+  break: 'break',
   variable: 'a variable of your own',
+  bool: 'a bool variable',
   function: 'a function of your own',
   parameter: 'a function that takes a value',
   return: 'a function that answers with return',
@@ -23,16 +26,17 @@ export const NEEDS = {
 const plants = (n) => `${n} ${n === 1 ? 'plant is' : 'plants are'}`;
 
 export function countBoxesLeft(world) {
-  return world.boxes.filter((b) => !b.stays).length;
+  return world.boxes.filter((b) => !b.stays).length + (world.feed?.queue.length ?? 0);
 }
 
 /** Did the cube finish the job? Returns null when it did, otherwise what is missing. */
 export function whatIsMissing(world, level) {
+  if (world.order && !isInOrder(world)) return world.order === 'sorted' ? 'The code finished, but the parcels aren\'t in order yet, lightest to the left.' : 'The code finished, but the heaviest parcel isn\'t last.';
   const left = countBoxesLeft(world);
-  if (left && !level.leaveBoxes) return `The code finished, but ${left} ${left === 1 ? 'parcel is' : 'parcels are'} still there. What\'s missing?`;
+  if (left && !level.leaveBoxes && !world.order) return `The code finished, but ${left} ${left === 1 ? 'parcel is' : 'parcels are'} still there. What\'s missing?`;
   const site = buildingProblem(world);
   if (site) return site;
-  if (world.blocks.some((b) => b.color !== null) && world.carried.length) return `The code finished, but the cube still carries ${world.carried.length} ${world.carried.length === 1 ? 'parcel' : 'parcels'}.`;
+  if ((world.bins.length || world.blocks.some((b) => b.color !== null)) && world.carried.length) return `The code finished, but the cube still carries ${world.carried.length} ${world.carried.length === 1 ? 'parcel' : 'parcels'}.`;
   if (world.beacon && !boxAt(world, world.beacon.x, world.beacon.y)) return 'The code finished, but the beacon isn\'t standing on the right building.';
   const garden = plantsProblem(world);
   if (garden) return garden;

@@ -25,6 +25,7 @@ export function analyze(program, commands, constants = {}) {
   let scopes = [new Map()];
   let currentFunction = null;
   let loopDepth = 0;
+  let switchDepth = 0;
 
   const find = (name) => {
     for (let i = scopes.length - 1; i >= 0; i--) if (scopes[i].has(name)) return scopes[i].get(name);
@@ -151,9 +152,10 @@ export function analyze(program, commands, constants = {}) {
           if (node.update) statement(node.update);
         });
         break;
+      case 'Switch': switchCases(node); break;
       case 'Break':
       case 'Continue':
-        if (!loopDepth) fail(node.line, msg.loopWordOutside(node.type.toLowerCase()));
+        if (!loopDepth && !(node.type === 'Break' && switchDepth)) fail(node.line, msg.loopWordOutside(node.type.toLowerCase()));
         break;
       case 'Return':
         if (currentFunction) {
@@ -166,6 +168,31 @@ export function analyze(program, commands, constants = {}) {
         break;
       default: throw new Error(`Unknown statement ${node.type}`);
     }
+  }
+
+  function switchCases(node) {
+    if (['float', 'double'].includes(expression(node.test))) fail(node.line, msg.switchOnDecimal());
+    const seen = new Set();
+    switchDepth++;
+    withScope(() => node.cases.forEach(({ label, body, line }) => {
+      const key = label ? caseValue(label) : 'default';
+      if (key === null) fail(line, msg.caseNotConstant());
+      if (seen.has(key)) fail(line, msg.caseTwice(label?.name ?? key));
+      seen.add(key);
+      body.forEach(statement);
+    }));
+    switchDepth--;
+  }
+
+  /** The value of a case label, or null when it is not a fixed whole number. */
+  function caseValue(label) {
+    if (label.type === 'Literal' && label.valueType !== 'float') return Number(label.value);
+    if (label.type === 'Unary' && label.op === '-' && label.value.type === 'Literal') return -label.value.value;
+    if (label.type !== 'Name') return null;
+    if (find(label.name)) return find(label.name).isConst ? label.name : null;
+    if (label.name in constants) return constants[label.name];
+    expression(label); // explains names that don't exist
+    return null;
   }
 
   function functionBody(fn) {

@@ -1,6 +1,6 @@
 # CodeCube
 
-A game that teaches C++. You write code, and the cube drives, digs, builds, flies and waters plants in 3D.
+A game that teaches C++. You write code, and the cube drives, digs, builds, flies, waters plants, opens vaults and sorts parcels in 3D.
 Every level you solve builds a new part of your own farm.
 
 **Play: https://felixbakar.github.io/codecube/**

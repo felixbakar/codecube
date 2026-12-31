@@ -36,7 +36,7 @@ uniform vec3 uEye, uFace, uBeacon;
 uniform vec4 uCube;        // x, z and heading (cos, sin) of the cube
 uniform float uAltitude;   // the shade and the arrow fade when the cube flies
 uniform float uFloorAlpha; // below 1 lets the mirrored scene shine through
-uniform float uFloorKind;  // see FLOOR in stages/index.js
+uniform float uFloorKind, uMirror;  // see FLOOR in stages/index.js
 uniform vec3 uFloorDark, uFloorLight, uSun, uSky, uGround;
 uniform vec4 uFog;         // color, and how far away it starts (0 is no fog)
 uniform vec3 uHoles[12];   // x, z and depth of dug cells
@@ -75,6 +75,7 @@ vec3 hall(vec3 r) {
 }
 
 void main() {
+  if (uMirror > .5 && vWorld.y > .002) discard; // what is under the floor has no reflection
   if (vMaterial > 1.5 && vMaterial < 2.5) { gl_FragColor = vec4(vColor, 1.); return; }
   if (vMaterial > 6.5) { gl_FragColor = vec4(vMaterial > 7.5 ? uBeacon : uFace, 1.); return; }
 
@@ -114,7 +115,12 @@ void main() {
       base *= .84 + .3 * hash(floor(p * 2.));
       base *= 1. - .45 * smoothstep(.465, .49, max(tile.x, tile.y));
       if (outside < .03) base = mix(base, vec3(.95, .93, .86), line * .55);
-    } else base = grass(p); // meadow
+    } else if (uFloorKind < 4.5) base = grass(p); // meadow
+    else { // polished stone tiles, one per cell
+      base *= .9 + .2 * hash(floor(p + .5));
+      base = mix(base, vec3(.78, .62, .30), smoothstep(.018, .010, abs(.47 - max(cell.x, cell.y))) * step(outside, .03) * .75);
+      base *= 1. - .5 * line;
+    }
     // Soft shade under the cube and the blue arrow it projects on the floor.
     vec2 q = p - uCube.xy;
     q = vec2(dot(q, uCube.zw), dot(q, vec2(-uCube.w, uCube.z)));
@@ -122,7 +128,7 @@ void main() {
     float near = exp(-uAltitude * 2.);
     ambient = 1. - .55 * near * exp(-dot(blob, blob));
     arrow = smoothstep(.028, .012, abs(q.x + abs(q.y) * .9 - .66)) * step(abs(q.y), .15) * near;
-    gloss = uFloorKind < .5 ? .42 + .2 * c : .16;
+    gloss = uFloorKind < .5 ? .42 + .2 * c : uFloorKind > 4.5 ? .6 : .16;
     alpha = uFloorAlpha;
   }
   if (vMaterial > 3.5 && vMaterial < 4.5) {

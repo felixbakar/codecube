@@ -361,7 +361,174 @@ const greenhouse = [
   } },
 ];
 
-export const parts = [...house, ...garden, ...barnyard, ...airfield, ...greenhouse];
+// --- On the other side of the road -------------------------------------------------
+const PASTURE = { left: -2.2, right: 2.2, back: 4.95, front: 7.3 };
+const GARAGE = { x: 5.7, z: 5.75, w: 1.9, d: 1.3, h: 0.95 };
+const TRACTOR = { x: 3.75, z: 5.75 };
+const wool = { color: [0.94, 0.93, 0.89], material: 0.08 };
+const black = { color: [0.12, 0.12, 0.13], material: 0.15 };
+
+/** `turn` is 1 when the animal looks to the right. */
+function addSheep(shape, x, z, turn = 1) {
+  shape.blob([x, 0.24, z], [0.36, 0.25, 0.25], wool).blob([x - turn * 0.06, 0.33, z], [0.22, 0.14, 0.2], wool);
+  shape.blob([x + turn * 0.21, 0.29, z], [0.15, 0.13, 0.12], black).blob([x + turn * 0.17, 0.36, z], [0.12, 0.08, 0.12], wool);
+  for (const s of [-1, 1]) shape.box([x + turn * 0.17, 0.31, z + s * 0.08], [0.05, 0.025, 0.06], black);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) shape.box([x + a * 0.1, 0.07, z + b * 0.07], [0.035, 0.15, 0.035], black);
+}
+
+function addWheel(shape, x, z, radius, width) {
+  shape.cylinder([x, radius, z], 2, radius, width, { color: COLOR.rubber, material: 0.2, sides: 24 });
+  for (const s of [-1, 1]) shape.cylinder([x, radius, z + s * (width / 2 + 0.004)], 2, radius * 0.55, 0.01, { color: COLOR.yellow, material: 0.5, sides: 18 });
+}
+
+const pasture = [
+  { name: 'a gravel road', at: [1.7, 4.4], build(shape) {
+    shape.box([2.3, 0.006, 4.42], [17, 0.012, 0.62], { color: [0.60, 0.55, 0.46], material: 0.08 });
+    for (const z of [4.27, 4.57]) shape.box([2.3, 0.014, z], [17, 0.004, 0.1], { color: [0.50, 0.45, 0.37], material: 0.08 });
+    for (let i = 0; i < 26; i++) shape.blob([-5.5 + i * 0.61, 0.012, 4.42 + (i % 2 ? 0.34 : -0.34)], [0.12, 0.05, 0.08], stone);
+  } },
+  { name: 'a signpost', at: [2.0, 4.4], build(shape) {
+    shape.box([2.55, 0.36, 4.86], [0.06, 0.72, 0.06], darkWood);
+    for (const [y, dx, color] of [[0.62, 0.08, COLOR.wood], [0.47, -0.08, shade(COLOR.wood, 1.2)]]) shape.box([2.55 + dx, y, 4.9], [0.46, 0.11, 0.025], { color, material: 0.1, radius: 0.01 });
+  } },
+  { name: 'a fence around the pasture', at: [1.4, 4.4], build(shape) {
+    const { left, right, back, front } = PASTURE;
+    addFence(shape, [left, back], [right, back]);
+    addFence(shape, [left, front], [right, front]);
+    addFence(shape, [left, back], [left, front]);
+    addFence(shape, [right, back], [right, front]);
+  } },
+  { name: 'a shelter for the animals', at: [-0.2, 5.6], build(shape) {
+    const [x, z] = [-1.4, 5.55];
+    for (const a of [-1, 1]) for (const b of [-1, 1]) shape.box([x + a * 0.5, 0.3, z + b * 0.3], [0.06, 0.6, 0.06], darkWood);
+    shape.box([x, 0.3, z - 0.31], [1.0, 0.56, 0.04], red).box([x - 0.51, 0.3, z], [0.04, 0.56, 0.6], red);
+    shape.gable([x, 0.6, z], [1.24, 0.3, 0.86], { color: COLOR.roofTile, material: 0.18, ends: red });
+    shape.box([x, 0.03, z], [0.9, 0.06, 0.52], { color: [0.86, 0.70, 0.34], material: 0.08 });
+  } },
+  { name: 'hay bales', at: [1.0, 5.5], build(shape) {
+    const hay = { color: [0.88, 0.71, 0.33], material: 0.08, sides: 22 };
+    for (const [x, y, z] of [[1.7, 0.17, 5.35], [1.7, 0.17, 5.72], [1.72, 0.47, 5.53]]) {
+      shape.cylinder([x, y, z], 0, 0.17, 0.34, hay);
+      for (const s of [-1, 1]) shape.cylinder([x + s * 0.172, y, z], 0, 0.09, 0.004, { ...hay, color: [0.74, 0.57, 0.24] });
+    }
+  } },
+  { name: 'a water trough', at: [0.7, 6.3], build(shape) {
+    shape.box([1.5, 0.12, 6.75], [0.74, 0.2, 0.3], { color: COLOR.steel, material: 0.6, radius: 0.02 });
+    shape.box([1.5, 0.215, 6.75], [0.66, 0.02, 0.22], { color: [0.24, 0.50, 0.66], material: 0.95 });
+  } },
+  { name: 'the first sheep', at: [0.6, 5.9], build: (shape) => addSheep(shape, 0.05, 6.35) },
+  { name: 'two more sheep', at: [0.6, 5.9], build(shape) {
+    addSheep(shape, -0.75, 6.85, -1);
+    addSheep(shape, 0.45, 6.95, 1);
+  } },
+  { name: 'a cow', at: [-0.2, 5.9], build(shape) {
+    const [x, z] = [-1.45, 6.5];
+    const hide = { color: [0.93, 0.91, 0.87], material: 0.16 };
+    shape.blob([x, 0.36, z], [0.62, 0.34, 0.3], hide);
+    for (const [dx, y, dz, s] of [[-0.12, 0.45, 0.08, 0.17], [0.13, 0.4, 0.1, 0.14], [0.05, 0.5, -0.04, 0.13], [-0.22, 0.34, 0.09, 0.12]]) shape.blob([x + dx, y, z + dz], [s, s * 0.8, 0.12], black);
+    shape.blob([x + 0.37, 0.48, z], [0.22, 0.2, 0.18], hide).blob([x + 0.46, 0.43, z], [0.12, 0.11, 0.14], { color: [0.90, 0.62, 0.58], material: 0.2 });
+    for (const s of [-1, 1]) {
+      shape.box([x + 0.33, 0.6, z + s * 0.07], [0.03, 0.07, 0.03], { color: [0.86, 0.80, 0.66], material: 0.4 });
+      shape.box([x + 0.32, 0.53, z + s * 0.12], [0.05, 0.04, 0.09], black);
+      for (const a of [-0.2, 0.2]) shape.box([x + a, 0.12, z + s * 0.09], [0.06, 0.26, 0.06], hide);
+    }
+  } },
+  { name: 'a sheepdog', at: [2.0, 4.4], build(shape) {
+    const [x, z] = [1.45, 4.62];
+    const brown = { color: [0.52, 0.32, 0.18], material: 0.12 };
+    shape.blob([x, 0.13, z], [0.17, 0.24, 0.16], brown).blob([x + 0.02, 0.15, z + 0.05], [0.1, 0.17, 0.1], wool);
+    shape.blob([x + 0.02, 0.29, z + 0.02], [0.15, 0.13, 0.14], brown).blob([x + 0.04, 0.27, z + 0.09], [0.08, 0.06, 0.08], wool);
+    for (const s of [-1, 1]) shape.blob([x + 0.02 + s * 0.07, 0.33, z], [0.05, 0.09, 0.05], { color: [0.34, 0.20, 0.11], material: 0.12 });
+  } },
+];
+
+const workshop = [
+  { name: 'a floor for the garage', at: [4.4, 6.6], build: (shape) => shape.box([GARAGE.x, 0.03, GARAGE.z], [GARAGE.w + 0.2, 0.06, GARAGE.d + 0.2], stone) },
+  { name: 'garage walls', at: [4.4, 6.6], build(shape) {
+    const { x, z, w, d, h } = GARAGE;
+    const wall = { color: [0.36, 0.54, 0.62], material: 0.14 };
+    shape.box([x, h / 2 + 0.06, z - d / 2], [w, h, 0.06], wall);
+    for (const s of [-1, 1]) shape.box([x + (s * w) / 2, h / 2 + 0.06, z], [0.06, h, d], wall);
+  } },
+  { name: 'a roof on the garage', at: [4.4, 6.6], build(shape) {
+    const { x, z, w, d, h } = GARAGE;
+    shape.box([x, h + 0.1, z], [w + 0.24, 0.08, d + 0.24], { color: [0.24, 0.27, 0.31], material: 0.3, radius: 0.02 });
+    shape.box([x, h - 0.02, z + d / 2 + 0.02], [w, 0.16, 0.04], { color: COLOR.white, material: 0.3 });
+  } },
+  { name: 'a workbench', at: [4.5, 6.6], build(shape) {
+    const [x, z] = [GARAGE.x + 0.25, GARAGE.z - 0.35];
+    shape.box([x, 0.42, z], [1.1, 0.05, 0.4], { color: COLOR.wood, material: 0.14 });
+    for (const a of [-1, 1]) shape.box([x + a * 0.48, 0.23, z], [0.06, 0.34, 0.34], darkWood);
+    shape.box([x - 0.3, 0.52, z], [0.24, 0.14, 0.16], { color: [0.80, 0.16, 0.12], material: 0.5, radius: 0.02 });
+    shape.box([x + 0.22, 0.47, z + 0.04], [0.26, 0.03, 0.05], { color: COLOR.steel, material: 0.7 });
+    for (let i = 0; i < 5; i++) shape.box([x - 0.4 + i * 0.2, 0.78, z - 0.24], [0.035, 0.16 + (i % 2) * 0.06, 0.02], { color: i % 2 ? COLOR.beamOrange : COLOR.steel, material: 0.6 });
+  } },
+  { name: 'a tractor, still without wheels', at: [3.3, 6.7], build(shape) {
+    const { x, z } = TRACTOR;
+    const green = { color: [0.16, 0.50, 0.20], material: 0.6, radius: 0.03 };
+    shape.box([x + 0.2, 0.36, z], [0.56, 0.24, 0.28], green).box([x - 0.24, 0.34, z], [0.36, 0.2, 0.4], green);
+    shape.box([x - 0.24, 0.66, z], [0.34, 0.42, 0.36], { ...glass, radius: 0.02 }).box([x - 0.24, 0.89, z], [0.42, 0.05, 0.44], green);
+    shape.cylinder([x + 0.26, 0.6, z + 0.07], 1, 0.022, 0.28, { color: COLOR.dark, material: 0.5, sides: 10 });
+    for (const s of [-1, 1]) shape.box([x + 0.485, 0.4, z + s * 0.09], [0.01, 0.06, 0.06], { color: [1, 0.93, 0.62], material: SURFACE.GLOW });
+  } },
+  { name: 'wheels on the tractor', at: [3.3, 6.7], build(shape) {
+    const { x, z } = TRACTOR;
+    for (const s of [-1, 1]) { addWheel(shape, x - 0.24, z + s * 0.28, 0.27, 0.14); addWheel(shape, x + 0.34, z + s * 0.2, 0.15, 0.1); }
+  } },
+  { name: 'a trailer', at: [2.9, 6.7], build(shape) {
+    const { x, z } = TRACTOR;
+    shape.box([x - 0.56, 0.2, z], [0.3, 0.04, 0.05], { color: COLOR.dark, material: 0.5 });
+    shape.box([x - 1.02, 0.26, z], [0.72, 0.06, 0.52], darkWood);
+    for (const s of [-1, 1]) {
+      shape.box([x - 1.02, 0.36, z + s * 0.25], [0.72, 0.15, 0.03], wood).box([x - 1.02 + s * 0.35, 0.36, z], [0.03, 0.15, 0.5], wood);
+      addWheel(shape, x - 1.02, z + s * 0.3, 0.14, 0.07);
+    }
+  } },
+  { name: 'pumpkins on the trailer', at: [2.9, 6.7], build(shape) {
+    const { x, z } = TRACTOR;
+    for (const [dx, dz, size] of [[-1.22, -0.1, 0.24], [-1.0, 0.09, 0.26], [-0.82, -0.09, 0.22], [-1.2, 0.13, 0.18]]) {
+      shape.blob([x + dx, 0.29 + size * 0.38, z + dz], [size, size * 0.8, size], { color: [0.92, 0.48, 0.10], material: 0.3 });
+      shape.box([x + dx, 0.29 + size * 0.84, z + dz], [0.025, 0.05, 0.025], { color: COLOR.darkLeaf, material: 0.1 });
+    }
+  } },
+  { name: 'lamps along the road', at: [3.4, 4.4], build(shape) {
+    for (const x of [-1.4, 3.1, 6.4]) {
+      shape.box([x, 0.45, 4.02 + 0.12], [0.045, 0.9, 0.045], { color: COLOR.dark, material: 0.5 });
+      shape.box([x, 0.9, 4.24], [0.045, 0.04, 0.26], { color: COLOR.dark, material: 0.5 });
+      shape.box([x, 0.875, 4.34], [0.1, 0.03, 0.12], { color: [1, 0.90, 0.60], material: SURFACE.GLOW });
+    }
+  } },
+  { name: 'a scarecrow', at: [3.2, 3.1], build(shape) {
+    const [x, z] = [5.55, 2.95];
+    shape.box([x, 0.4, z], [0.045, 0.8, 0.045], darkWood).box([x, 0.58, z], [0.62, 0.04, 0.04], darkWood);
+    shape.box([x, 0.52, z], [0.24, 0.28, 0.12], { color: [0.72, 0.22, 0.18], material: 0.1, radius: 0.03 });
+    for (const s of [-1, 1]) shape.box([x + s * 0.2, 0.58, z], [0.2, 0.09, 0.09], { color: [0.72, 0.22, 0.18], material: 0.1, radius: 0.03 });
+    shape.blob([x, 0.76, z], [0.17, 0.17, 0.16], { color: [0.90, 0.76, 0.46], material: 0.08 });
+    shape.cylinder([x, 0.84, z], 1, 0.15, 0.02, { color: [0.60, 0.44, 0.20], material: 0.08 }).cylinder([x, 0.89, z], 1, 0.08, 0.1, { color: [0.60, 0.44, 0.20], material: 0.08 });
+  } },
+  { name: 'a basket with sandbags', at: [-1.1, -0.9], build(shape) {
+    const [x, z] = [-2.75, -0.9];
+    shape.box([x, 0.2, z], [0.42, 0.34, 0.42], { color: [0.58, 0.40, 0.22], material: 0.1, radius: 0.03 });
+    shape.box([x, 0.38, z], [0.46, 0.05, 0.46], darkWood);
+    for (const s of [-1, 1]) shape.blob([x + s * 0.24, 0.2, z + 0.12], [0.1, 0.16, 0.1], { color: [0.80, 0.72, 0.54], material: 0.08 });
+  } },
+  { name: 'a hot-air balloon', at: [-1.1, -0.9], build(shape) {
+    const [x, z] = [-2.75, -0.9];
+    for (const a of [-1, 1]) for (const b of [-1, 1]) shape.box([x + a * 0.19, 0.62, z + b * 0.19], [0.015, 0.5, 0.015], black);
+    // Rings from the opening at the bottom to the top, with a stripe for every slice.
+    const outline = [[0.86, 0.22], [1.1, 0.48], [1.4, 0.72], [1.75, 0.82], [2.1, 0.74], [2.36, 0.48], [2.5, 0.02]];
+    const slices = 16;
+    const point = (i, [y, r]) => { const a = (i / slices) * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; };
+    for (let i = 0; i < slices; i++) {
+      const color = [COLOR.teal, COLOR.white, COLOR.beamOrange, COLOR.white][i % 4];
+      for (let k = 0; k < outline.length - 1; k++) shape.quad(point(i, outline[k]), point(i, outline[k + 1]), point(i + 1, outline[k + 1]), point(i + 1, outline[k]), { color, material: 0.2 });
+    }
+  } },
+];
+
+export const parts = [...house, ...garden, ...barnyard, ...airfield, ...greenhouse, ...pasture, ...workshop];
+/** From this part on, the farm grows across the road and the camera has to step back. */
+export const ACROSS_THE_ROAD = parts.length - pasture.length - workshop.length;
 
 /** What is there from the start: a meadow with some trees, waiting for someone to begin. */
 export function meadow(shape) {
@@ -370,7 +537,7 @@ export function meadow(shape) {
   }
   addBush(shape, 2.6, -2.7, 0.6, COLOR.darkLeaf);
   addBush(shape, 7.6, 3.3, 0.55);
-  for (const [x, z, s] of [[-2.6, 4.4, 0.34], [7.3, 4.5, 0.4], [3.4, 4.75, 0.24]]) shape.blob([x, s * 0.25, z], [s, s * 0.7, s * 0.8], { ...stone });
+  for (const [x, z, s] of [[-3.1, 5.1, 0.34], [7.5, 5.0, 0.4], [2.95, 5.15, 0.24]]) shape.blob([x, s * 0.25, z], [s, s * 0.7, s * 0.8], { ...stone });
 }
 
 /** One flower in the meadow for every star beyond the first on each level. */
@@ -380,7 +547,8 @@ export const flowers = (count) => (shape) => {
     // Spread along the golden angle, and keep them outside the fence.
     const angle = i * 2.39996;
     const x = 2.45 + Math.cos(angle) * (4.75 + (i % 7) * 0.24);
-    const z = 1.35 + Math.sin(angle) * (3.35 + (i % 5) * 0.28);
+    let z = 1.35 + Math.sin(angle) * (3.35 + (i % 5) * 0.28);
+    if (z > 4.05) z += 0.72; // nothing grows on the road
     addFlower(shape, x, z, PETALS[i % PETALS.length], 1.7);
   }
 };

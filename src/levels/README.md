@@ -38,6 +38,9 @@ The grid is 6 columns by 4 rows, `[0, 0]` is the back left corner. A level uses 
 | Building and digging | `blueprint: [[x, y, height]]` is the goal, `blocks: [[x, y, height]]` is what stands there from the start. Below 0 is a hole |
 | Flying | `blocks` as houses. With a color, `[x, y, height, color]`, the roof wants a parcel of that color. `lift` limits up(), `beacon: [x, y]` is where a parcel has to end up |
 | Plants | `plants: [[x, y, soil, care]]`, `healthy: [min, max]`, `tank` limits water() |
+| Vault | `lasers: [[x, y, on, off, phase]]`, `doors: [[x, y, id, code]]`, `plates: [[x, y, id]]` open the door with the same id, `screens: [[x, y, number]]`, `patient: true` allows wrong codes |
+| Factory | `feed: [x, y, [[color, weight]]]` is where parcels arrive one at a time, `belts: [[x, y, direction]]`, `bins: [[x, y, color]]` (a list of colors, or none for any) |
+| Sorting | `boxes: [[x, y, color, weight]]` with `order: 'sorted'` or `'heaviest last'` |
 
 Colors are in `src/game/colors.js`. `low` is an obstacle for cells with something to see behind them.
 

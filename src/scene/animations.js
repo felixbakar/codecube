@@ -6,10 +6,28 @@ import { isLanded } from '../game/world.js';
 
 export const CUBE_SCALE = 1.12;
 export const PARCEL_STEP = 0.199; // height each parcel adds to the stack on the roof
+const BUMPER = 0.132;            // how far ahead of the cell's middle a parcel stands when the cube is in it
+const RIDE_MS = 250;             // time for each cell on a belt
+const BELT_TOP = 0.06;
 const REST_ARM = 1;
 const WORKING_ARM = 1.45;
 const FULL_TURN = Math.PI * 2;
-const between = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from)));
+const between = (t, from, to) => (to > from ? Math.max(0, Math.min(1, (t - from) / (to - from))) : Number(t >= to));
+
+/** How big a parcel is drawn, from its weight in kilos. */
+export const parcelSize = (weight) => 0.85 + weight * 0.015;
+/** Where a parcel stands when it shares a cell with the cube. */
+export function inFrontOf(x, z, degrees) {
+  const a = (degrees * Math.PI) / 180;
+  return { x: x + Math.cos(a) * BUMPER, z: z + Math.sin(a) * BUMPER };
+}
+/** A place along a list of cells, where 0 is the first one and 1 the last. */
+function along(path, t) {
+  if (path.length === 1) return { x: path[0].x, z: path[0].y };
+  const steps = (path.length - 1) * Math.min(Math.max(t, 0), 1);
+  const i = Math.min(Math.floor(steps), path.length - 2);
+  return { x: mix(path[i].x, path[i + 1].x, steps - i), z: mix(path[i].y, path[i + 1].y, steps - i) };
+}
 
 /**
  * Every animation, by name. Commands in src/game/commands.js return these names.
@@ -21,8 +39,8 @@ const between = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from
  */
 export const animations = {
   // --- Moving ------------------------------------------------------------------
-  forward: (pose, world) => drive(pose, world, 1),
-  back: (pose, world) => drive(pose, world, -1),
+  forward: (pose, world, { path }) => drive(pose, world, 1, path),
+  back: (pose, world, { path }) => drive(pose, world, -1, path),
 
   turn(pose, world) {
     const from = { ...pose };
@@ -54,16 +72,32 @@ export const animations = {
   },
 
   // --- Parcels -----------------------------------------------------------------
-  pickUp(pose, world) {
+  pickUp(pose, world, { next }) {
     const from = { ...pose };
     const { cos, sin } = heading(pose);
     const parcel = pose.parcels.find((p) => !p.carried && p.cellX === world.x && p.cellY === world.y);
     const top = JOINT.roof + pose.stacked++ * PARCEL_STEP;
     let gripX = 0.33;
+    const start = { x: parcel.x, z: parcel.z };
+    const front = inFrontOf(world.x, world.y, pose.angle);
+    const queue = pose.parcels.filter((p) => p.waiting);
+    const places = queue.map((p) => p.z);
+    const last = { x: queue[0]?.x, y: queue[0]?.y };
+    if (next) Object.assign(queue[0], { waiting: false, cellX: world.x, cellY: world.y });
     return {
       ms: 1250,
       frame(t) {
+        if (next && t > 0.45) {
+          // The line moves one step, and the first parcel rolls up to the cube.
+          const e = smooth(between(t, 0.45, 1));
+          queue[0].x = mix(last.x, front.x, e);
+          queue[0].z = mix(places[0], front.z, e);
+          queue[0].y = mix(last.y, 0.112 * queue[0].scale, smooth(between(t, 0.6, 0.8)));
+          for (let i = 1; i < queue.length; i++) queue[i].z = mix(places[i], places[i - 1], e);
+        }
         if (t < 0.2) {
+          parcel.x = mix(start.x, front.x, smooth(t / 0.2));
+          parcel.z = mix(start.z, front.z, smooth(t / 0.2));
           pose.arm = mix(from.arm, 0.97, smooth(t / 0.2));
           pose.look = from.look * (1 - t / 0.2);
           return;
@@ -96,21 +130,29 @@ export const animations = {
     };
   },
 
-  /** Lifts the top parcel off the roof and lets it fall into the cell in front. */
-  drop(pose, world, { x, y, surface, delivered }) {
+  /**
+   * Lifts the top parcel off the roof and lets it fall into the cell in front.
+   * `path` has more than one cell when it lands on a belt that takes it further.
+   */
+  drop(pose, world, { path, surface, delivered }) {
     const from = { ...pose };
     const parcel = pose.parcels.filter((p) => p.carried).reduce((a, b) => (a.y > b.y ? a : b));
     const startY = parcel.y;
+    const size = parcel.scale;
     const { cos, sin } = heading(pose);
-    const ground = surface * BLOCK + 0.112;
+    const end = path.at(-1);
+    const onBelt = path.length > 1;
+    const ground = (onBelt ? BELT_TOP : surface * BLOCK) + 0.112 * size;
+    const ms = 1150 + (path.length - 1) * RIDE_MS;
+    const at = (part) => (part * 1150) / ms; // the drop itself always takes the same time
     let released = null;
     pose.stacked--;
     return {
-      ms: 1150,
+      ms,
       frame(t) {
         pose.look = from.look * Math.max(1 - t * 4, 0);
-        if (t < 0.45) {
-          const e = smooth(t / 0.45);
+        if (t < at(0.45)) {
+          const e = smooth(t / at(0.45));
           parcel.x = 0.44 * e;
           parcel.y = startY + Math.sin(e * Math.PI) * 0.12 - Math.max(startY - 0.5, 0) * e;
           armsHold(pose, parcel);
@@ -120,19 +162,47 @@ export const animations = {
           // Back to world coordinates once the arms let go.
           const reach = (parcel.x + JOINT.bodyX) * CUBE_SCALE - 0.08;
           released = { x: pose.x + cos * reach, y: pose.height + parcel.y * CUBE_SCALE, z: pose.z + sin * reach };
-          Object.assign(parcel, { carried: false, cellX: x, cellY: y });
+          Object.assign(parcel, { carried: false, cellX: end.x, cellY: end.y });
         }
-        const e = between(t, 0.45, delivered ? 0.8 : 0.88);
-        parcel.x = mix(released.x, x, smooth(e));
-        parcel.z = mix(released.z, y, smooth(e));
+        const e = between(t, at(0.45), at(0.8));
+        const ride = along(path, between(t, at(0.62), 1 - at(0.2)));
+        parcel.x = mix(released.x, ride.x, smooth(e));
+        parcel.z = mix(released.z, ride.z, smooth(e));
         parcel.y = mix(released.y, ground, e * e);
         if (delivered) {
-          const sink = between(t, 0.8, 0.95);
+          const sink = between(t, 1 - at(0.2), 1 - at(0.05));
+          if (onBelt) parcel.y += Math.sin(between(t, 1 - at(0.4), 1) * Math.PI) * 0.35; // hops over the edge of the bin
           parcel.y -= sink * 0.25;
-          parcel.scale = 1 - sink;
+          parcel.scale = size * (1 - sink * 0.999);
           if (sink === 1) pose.parcels = pose.parcels.filter((p) => p !== parcel);
         }
-        restArms(pose, between(t, 0.5, 0.75), 1.4);
+        restArms(pose, between(t, at(0.5), at(0.75)), 1.4);
+      },
+    };
+  },
+
+  /** Two parcels change places under the hovering cube. */
+  swap(pose, world, { x, y }) {
+    const here = pose.parcels.find((p) => !p.carried && p.cellX === world.x && p.cellY === world.y);
+    const there = pose.parcels.find((p) => !p.carried && p.cellX === x && p.cellY === y);
+    const from = { ...pose };
+    const { cos, sin } = heading(pose);
+    const moves = [[here, { x: here.x, z: here.z }, { x, z: y }, 1], [there, { x: there.x, z: there.z }, { x: world.x, z: world.y }, -1]];
+    Object.assign(here, { cellX: x, cellY: y });
+    Object.assign(there, { cellX: world.x, cellY: world.y });
+    return {
+      ms: 900,
+      frame(t) {
+        const e = smooth(between(t, 0.15, 0.9));
+        const arc = Math.sin(e * Math.PI);
+        pose.look = from.look * Math.max(1 - t * 3, 0);
+        pose.arm = mix(REST_ARM, 0.35, Math.sin(t * Math.PI));
+        pose.tilt = -0.05 * Math.sin(t * Math.PI);
+        for (const [parcel, start, end, side] of moves) {
+          parcel.x = mix(start.x, end.x, e) - sin * side * arc * 0.42;
+          parcel.z = mix(start.z, end.z, e) + cos * side * arc * 0.42;
+          parcel.y = 0.112 * parcel.scale + arc * 0.12;
+        }
       },
     };
   },
@@ -215,6 +285,26 @@ export const animations = {
     };
   },
 
+  // --- Security ----------------------------------------------------------------
+  wait(pose) {
+    const from = { ...pose };
+    return { ms: 420, frame(t) { pose.look = from.look * (1 - t); pose.eyes = t > 0.3 && t < 0.6 ? 0.15 : 1; } };
+  },
+
+  enterCode(pose, world, { value, right }) {
+    const from = { ...pose };
+    pose.number = value;
+    return {
+      ms: right ? 1000 : 620,
+      frame(t) {
+        const press = Math.sin(between(t, 0.05, 0.45) * Math.PI);
+        pose.arm = mix(REST_ARM, 1.75, press);
+        pose.look = from.look * Math.max(1 - t * 3, 0) + (right ? 0 : Math.sin(t * 25) * 0.12 * between(t, 0.4, 0.6) * (1 - t));
+        if (t > 0.4) pose.mood = right ? MOOD.happy : MOOD.angry;
+      },
+    };
+  },
+
   // --- Numbers on the screen ---------------------------------------------------
   showNumber(pose, world, { value }) {
     pose.number = value;
@@ -280,26 +370,33 @@ function stackAt(pose, x, z) {
   return stack;
 }
 
-function drive(pose, world, sign) {
+/** `path` has more than one cell when belts carry the cube on after its own step. */
+function drive(pose, world, sign, path) {
   const from = { ...pose };
   const { cos, sin } = heading(pose);
   const pushed = sign > 0 && isLanded(world) ? pose.parcels.find((p) => !p.carried && p.cellX === world.x && p.cellY === world.y) : null;
   const flying = pose.rotors > 0;
   // Flying onto a roof of the same height is a landing.
   const rotors = isLanded(world) ? 0 : 1;
+  const ms = 560 + (path.length - 1) * RIDE_MS;
+  const step = 560 / ms;
+  const onBelt = path.length > 1;
   return {
-    ms: 560,
-    frame(t) {
+    ms,
+    frame(time) {
+      const t = Math.min(time / step, 1); // the cube's own step
       const e = smooth(t);
-      pose.x = mix(from.x, world.x, e);
-      pose.z = mix(from.z, world.y, e);
+      const ride = along(path, between(time, step, 1));
+      pose.x = t < 1 ? mix(from.x, path[0].x, e) : ride.x;
+      pose.z = t < 1 ? mix(from.z, path[0].y, e) : ride.z;
+      if (onBelt) pose.height = BELT_TOP * smooth(between(t, 0.5, 0.8)) * (1 - smooth(between(time, 1 - step * 0.3, 1)));
       pose.wheels = from.wheels + (flying ? 0 : (sign * e) / 0.08);
       pose.look = from.look * Math.max(1 - t * 2.5, 0);
       pose.rotors = mix(from.rotors, rotors, smooth(rotors > from.rotors ? between(t, 0, 0.3) : between(t, 0.7, 1)));
       pose.tilt = Math.sin(t * FULL_TURN) * 0.03 - (flying ? Math.sin(t * Math.PI) * 0.12 * sign : 0);
       if (!pushed) return;
       // The bumper nudges the parcel, so the two never overlap.
-      const reach = (pose.x - world.x) * cos + (pose.z - world.y) * sin + 0.132;
+      const reach = (pose.x - world.x) * cos + (pose.z - world.y) * sin + BUMPER;
       if (reach > 0) { pushed.x = world.x + cos * reach; pushed.z = world.y + sin * reach; }
     },
   };

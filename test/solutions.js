@@ -2,6 +2,27 @@
 const times = (n, line) => Array(n).fill(line).join('\n');
 const loop = (n, body) => `for (int i = 0; i < ${n}; i++) {\n${body}\n}`;
 
+const STEP = 'void step() {\n  while (laserAhead()) {\n    wait();\n  }\n  forward();\n}';
+const COMPARE = 'if (weigh() > weighAhead()) {\n  swap();\n}';
+const BUBBLE_SORT = `up();\nforward();\nfor (int pass = 0; pass < 4; pass++) {\n${loop(4, `${COMPARE}\nforward();`)}\n${loop(4, 'back();')}\n}`;
+const THREE_WAYS = `  switch (color) {
+    case RED:
+      drop();
+      break;
+    case GREEN:
+      right();
+      drop();
+      left();
+      break;
+    case BLUE:
+      left();
+      left();
+      drop();
+      left();
+      left();
+      break;
+  }`;
+
 export const solutions = {
   forward: `${times(3, 'forward();')}\npickUp();`,
   turn: `${times(3, 'forward();')}\nleft();\n${times(2, 'forward();')}\npickUp();`,
@@ -126,4 +147,50 @@ for (int i = 4; i >= 0; i--) {
   right();
 }
 report(count);`,
+
+  // The vault
+  plate: `forward();\nleft();\n${loop(2, 'forward();')}\n${loop(2, 'back();')}\nright();\n${loop(4, 'forward();')}`,
+  laser: loop(4, 'while (laserAhead()) {\n  wait();\n}\nforward();'),
+  'laser-hall': `${STEP}\n${loop(4, 'step();')}\nleft();\n${loop(2, 'step();')}\npickUp();`,
+  code: `forward();\nleft();\nint code = readScreen();\nright();\nforward();\nenterCode(code);\n${loop(3, 'forward();')}`,
+  'code-sum': `int sum = 0;\n${loop(4, 'left();\nsum += readScreen();\nright();\nforward();')}\nenterCode(sum);\nforward();`,
+  digits: `forward();\nleft();\nint number = readScreen();\nright();\nforward();\nenterCode(number / 10);\nforward();\nenterCode(number % 10);\n${loop(2, 'forward();')}`,
+  bool: `bool red = false;\n${loop(5, 'left();\nif (colorAhead() == RED) {\n  red = true;\n}\nright();\nforward();')}\nif (red) {\n  left();\n} else {\n  right();\n}\nforward();`,
+  crack: `${loop(2, 'forward();')}\nfor (int code = 0; code < 10; code++) {\n  enterCode(code);\n  if (!wallAhead()) {\n    break;\n  }\n}\n${loop(2, 'forward();')}`,
+  'fix-vault': `${loop(3, 'while (laserAhead()) {\n  wait();\n}\nforward();')}\nleft();\nint code = readScreen() + 7;\nright();\nenterCode(code);\nforward();\nforward();`,
+  'exam-6': `${STEP}\nstep();\nstep();\nleft();\nint number = readScreen();\nright();\nenterCode(number / 10 + number % 10);\n${loop(3, 'step();')}\npickUp();\nleft();\nforward();\npickUp();`,
+
+  // The sorting line
+  bin: loop(4, 'pickUp();\ndrop();'),
+  feed: 'while (boxHere()) {\n  pickUp();\n  drop();\n}',
+  ride: 'forward();\nleft();\nleft();\nforward();\nright();\nforward();',
+  'two-bins': 'while (boxHere()) {\n  int color = scan();\n  pickUp();\n  if (color == RED) {\n    drop();\n  } else {\n    right();\n    drop();\n    left();\n  }\n}',
+  switch: `while (boxHere()) {\n  int color = scan();\n  pickUp();\n${THREE_WAYS}\n}`,
+  default: `while (boxHere()) {
+  int color = scan();
+  pickUp();
+  switch (color) {
+    case RED:
+    case GREEN:
+      drop();
+      break;
+    case BLUE:
+      right();
+      drop();
+      left();
+      break;
+    default:
+      left();
+      left();
+      drop();
+      left();
+      left();
+  }
+}`,
+  tally: `int count[4] = {0, 0, 0, 0};\nwhile (boxHere()) {\n  count[scan()]++;\n  pickUp();\n  drop();\n}\nint best = 0;\n${loop(4, 'if (count[i] > best) {\n  best = count[i];\n}')}\nreport(best);`,
+  swap: `up();\nforward();\n${COMPARE}`,
+  'bubble-pass': `up();\nforward();\n${loop(4, `${COMPARE}\nforward();`)}`,
+  'bubble-sort': BUBBLE_SORT,
+  'fix-sort': BUBBLE_SORT,
+  'exam-7': `int sum = 0;\nint count = 0;\nwhile (boxHere()) {\n  int color = scan();\n  sum += weigh();\n  count++;\n  pickUp();\n${THREE_WAYS}\n}\nreport(sum / count);`,
 };

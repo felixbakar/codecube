@@ -51,6 +51,8 @@
 .chapter[data-theme="site"] { --post: #8a5f38; --plank: #6d4726; --box: #b4583d; --box-edge: #8c3f29; --strip: #cf7a5d; }
 .chapter[data-theme="town"] { --post: #5c6672; --plank: #434c57; --box: #3f7bb5; --box-edge: #2c5d8e; --strip: #6da3d6; }
 .chapter[data-theme="greenhouse"] { --post: #f2f4f0; --plank: #b98d5b; --box: #b5623c; --box-edge: #8e4627; --strip: #cf8058; }
+.chapter[data-theme="vault"] { --post: #7d8794; --plank: #565f6b; --box: #d9a52e; --box-edge: #a87b14; --strip: #f0c75a; }
+.chapter[data-theme="factory"] { --post: #2b6f69; --plank: #1f2529; --box: #cf7a2a; --box-edge: #9d5714; --strip: #eba45c; }
 .rack { margin-bottom: 26px; border: solid var(--post); border-width: 0 9px; background: var(--sunken); }
 .stage-picture { display: block; width: calc(100% + 18px); max-width: none; height: auto; margin: 0 -9px; border-radius: 4px 4px 0 0; }
 .shelf {

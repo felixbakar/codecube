@@ -35,6 +35,10 @@ export const msg = {
   extraBrace: () => 'there is one } too many.',
   forParts: () => `a for loop has three parts with semicolons between them: ${EXAMPLE_FOR}`,
   elseWithoutIf: () => 'else has to come right after an if.',
+  switchNeedsBrace: () => 'a { is missing after switch ( … ).',
+  switchNeedsCase: () => 'the code inside a switch has to come after a case, for example case RED:',
+  caseOutside: (word) => `${word} only works inside a switch.`,
+  caseNeedsColon: (label) => `there is no colon ( : ) after ${label}.`,
   unknownWord: (w, hint) => `${w} isn't a word C++ knows.${hint}`,
   functionNeedsType: (name) => `${name} looks like a function, but its type is missing. Write void ${name}( … ) if it doesn't answer with a value.`,
   functionNeedsBrace: (name) => `a { is missing after ${name}( … ).`,
@@ -62,7 +66,10 @@ export const msg = {
   missingReturn: (name, type) => `${name} promises to answer with ${type}, but it has no return.`,
   returnValueInVoid: (name) => `${name} is void, so it can't answer with a value. Change void to int, or remove the value.`,
   returnNeedsValue: (name, type) => `${name} should answer with ${type}. Write a value after return.`,
-  loopWordOutside: (word) => `${word} only works inside a loop.`,
+  loopWordOutside: (word) => `${word} only works inside a loop${word === 'break' ? ' or a switch' : ''}.`,
+  caseTwice: (label) => `case ${label} is already in this switch.`,
+  caseNotConstant: () => 'a case needs a fixed value, like a number or RED. Variables don\'t work here.',
+  switchOnDecimal: () => 'switch only works with whole numbers.',
 
   // Runtime
   noValueYet: (v) => `${v} has no value yet. Give it one, for example int ${v} = 0;`,

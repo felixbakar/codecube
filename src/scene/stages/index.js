@@ -1,7 +1,9 @@
+import { factory } from './factory.js';
 import { FLOOR } from './floors.js';
 import { greenhouse } from './greenhouse.js';
 import { site } from './site.js';
 import { town } from './town.js';
+import { vault } from './vault.js';
 import { warehouse } from './warehouse.js';
 
 /**
@@ -12,8 +14,9 @@ import { warehouse } from './warehouse.js';
  *   rack(shape, x, z, random)    what a tall obstacle looks like
  *   low(shape, x, z, random)     what a low obstacle looks like
  *   block(shape)                 one step of height, bottom at y = 0
+ *   parcel(shape)                optional, what a brown parcel looks like here
  *   hasRoofs                     true if stacks of blocks get a roof
  *   setting                      { light, floor, sky, fog }
  */
-export const stages = { warehouse, site, town, greenhouse };
+export const stages = { warehouse, site, town, greenhouse, vault, factory };
 export { FLOOR };

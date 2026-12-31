@@ -1,9 +1,12 @@
 import { el } from '../app/dom.js';
 
 const INDENT = '  ';
-const SYMBOLS = [';', '()', '{ }', '=', '<', '>', '+', '!', '%'];
+const SYMBOLS = [';', '()', '{ }', '=', '<', '>', '+', '!', '%', '[]', ':', '&&', '||'];
 const OPENS_BLOCK = /\{\s*$/;
+const IS_CASE = /^\s*(case\b.*|default\s*):\s*$/;
 const indentOf = (line) => line.match(/^ */)[0];
+/** Indentation for the line after this one. */
+const indentAfter = (line) => indentOf(line) + (OPENS_BLOCK.test(line) || IS_CASE.test(line) ? INDENT : '');
 
 /**
  * Code editor made for phones: a plain textarea with line numbers, a row of
@@ -60,7 +63,8 @@ export class Editor {
 
     const blank = !current.trim();
     const above = blank ? lines[this.line - 1] ?? '' : current;
-    const indent = blank && current.length ? current : indentOf(above) + (OPENS_BLOCK.test(above) ? INDENT : '');
+    const home = IS_CASE.test(text) ? lines.slice(0, this.line + 1).findLast((line) => /^\s*switch\b/.test(line)) : null;
+    const indent = home ? indentAfter(home) : blank && current.length ? current : indentAfter(above);
     const added = OPENS_BLOCK.test(text) ? [indent + text, indent + INDENT, `${indent}}`] : [indent + text];
     const at = blank ? this.line : this.line + 1;
     lines.splice(at, blank ? 1 : 0, ...added);
@@ -168,7 +172,7 @@ export class Editor {
       const end = this.#lines().slice(0, this.line + 1).join('\n').length;
       this.input.setSelectionRange(end, end);
     }
-    if (symbol === '()') this.#replaceSelection('()', 1);
+    if (symbol === '()' || symbol === '[]') this.#replaceSelection(symbol, 1);
     else if (symbol === '{ }') {
       const indent = indentOf(this.#lines()[this.line] ?? '');
       this.#replaceSelection(`{\n${indent}${INDENT}\n${indent}}`, 2 + indent.length + INDENT.length);
@@ -179,7 +183,7 @@ export class Editor {
     if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
       const before = this.input.value.slice(0, this.input.selectionStart).split('\n').pop();
-      this.#replaceSelection(`\n${indentOf(before)}${OPENS_BLOCK.test(before) ? INDENT : ''}`);
+      this.#replaceSelection(`\n${indentAfter(before)}`);
     } else if (event.key === '}') {
       // Step the brace back one level when it is the first thing on the line.
       const start = this.input.selectionStart;

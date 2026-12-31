@@ -32,6 +32,7 @@ export function parse(source) {
   function endStatement() {
     if (is(';')) { i++; return; }
     if (is(')')) fail(line(), msg.extraParen());
+    if (is(':')) fail(line(), msg.colon());
     fail(previousLine(), msg.missingSemicolon());
   }
 
@@ -84,6 +85,7 @@ export function parse(source) {
       return { type: 'Name', name: token.value, line: token.line, order: i - 1 };
     }
     if ([';', ')', ','].includes(token.value)) fail(previousLine(), msg.missingBefore(token.value));
+    if (token.value === ':') fail(token.line, msg.colon());
     return fail(token.line, msg.unexpected(token.value));
   }
 
@@ -228,6 +230,33 @@ export function parse(source) {
     return node;
   }
 
+  /**
+   * switch (value) { case 1: … break; default: … }
+   * `cases` is a list of { label, body, line }, where label is null for default.
+   */
+  function switchStatement() {
+    const node = { type: 'Switch', line: line(), cases: [] };
+    i++;
+    node.test = condition('switch');
+    if (!is('{')) fail(node.line, msg.switchNeedsBrace());
+    const open = tokens[i++];
+    while (at() && !is('}')) {
+      if (is('case') || is('default')) {
+        const word = tokens[i++];
+        const label = word.value === 'case' ? expression() : null;
+        if (!is(':')) fail(previousLine(), msg.caseNeedsColon(word.value === 'case' ? 'the value of the case' : 'default'));
+        i++;
+        node.cases.push({ type: 'Case', label, body: [], line: word.line });
+      } else {
+        if (!node.cases.length) fail(line(), msg.switchNeedsCase());
+        node.cases[node.cases.length - 1].body.push(statement());
+      }
+    }
+    if (!at()) fail(open.line, msg.unclosedBrace());
+    i++;
+    return node;
+  }
+
   /** True for "name(int x) {" and "name() {": a function without its return type. */
   function looksLikeUntypedFunction() {
     if (!isPlainName() || !is('(', 1)) return false;
@@ -249,6 +278,8 @@ export function parse(source) {
     if (is('for')) return forLoop();
     if (is('if')) return ifStatement();
     if (is('else')) fail(startLine, msg.elseWithoutIf());
+    if (is('switch')) return switchStatement();
+    if (is('case') || is('default')) fail(startLine, msg.caseOutside(start.value));
     if (is('while')) {
       i++;
       const test = condition('while');

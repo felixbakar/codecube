@@ -2,7 +2,7 @@ import { CodeError } from './errors.js';
 import { msg } from './messages.js';
 
 export const TYPES = ['int', 'bool', 'float', 'double', 'long', 'void', 'auto'];
-export const KEYWORDS = ['for', 'while', 'if', 'else', 'return', 'break', 'continue', 'const'];
+export const KEYWORDS = ['for', 'while', 'if', 'else', 'return', 'break', 'continue', 'const', 'switch', 'case', 'default'];
 
 const TOKEN = new RegExp([
   '(\\n)',                                                  // 1 newline
@@ -11,7 +11,7 @@ const TOKEN = new RegExp([
   '(/\\*[\\s\\S]*?\\*/)',                                   // 3 block comment
   '(\\d+\\.\\d+|\\d+)',                                     // 4 number
   '([A-Za-zÅÄÖåäö_][A-Za-zÅÄÖåäö_0-9]*)',                   // 5 word
-  '(\\+\\+|--|\\+=|-=|\\*=|/=|%=|==|!=|<=|>=|&&|\\|\\||[-+*/%<>=!(){}\\[\\];,])', // 6 symbol
+  '(\\+\\+|--|\\+=|-=|\\*=|/=|%=|==|!=|<=|>=|&&|\\|\\||[-+*/%<>=!(){}\\[\\];:,])', // 6 symbol
   '([\\s\\S])',                                             // 7 anything else
 ].join('|'), 'g');
 
@@ -30,7 +30,7 @@ export function tokenize(source) {
     else if (m[4]) tokens.push({ type: 'number', value: Number(m[4]), isFloat: m[4].includes('.'), line });
     else if (m[5]) tokens.push({ type: 'word', value: m[5], line });
     else if (m[6]) tokens.push({ type: 'symbol', value: m[6], line });
-    else if (m[7]) throw new CodeError(line, m[7] === ':' ? msg.colon() : msg.badCharacter(m[7]));
+    else if (m[7]) throw new CodeError(line, msg.badCharacter(m[7]));
   }
   return tokens;
 }

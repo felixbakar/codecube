@@ -1,5 +1,8 @@
 import { COLORS, colorName } from './colors.js';
-import { ahead, blockAt, boxAt, changeHeight, heightAt, isInside, isLanded, isOnPad, MAX_ALTITUDE, MAX_BLOCKS, MAX_DEPTH, plannedHeightAt, plantAt } from './world.js';
+import {
+  ahead, beltAt, binAt, blockAt, blocker, boxAt, changeHeight, doorAt, feedNext, heightAt, isInside, isLanded, isOnPad,
+  laserAt, MAX_ALTITUDE, MAX_BLOCKS, MAX_DEPTH, moveTo, plannedHeightAt, plantAt, rideFrom, screenAt,
+} from './world.js';
 
 /** Ready-made numbers the player can use in C++, like RED. */
 export const constants = COLORS;
@@ -8,6 +11,9 @@ const BLOCKED = {
   edge: 'crash! The way is blocked.',
   wall: 'crash! The way is blocked.',
   plant: 'crash! Mind the plants. They can\'t be driven over.',
+  screen: 'crash! There is a screen in the way.',
+  bin: 'crash! There is a bin in the way.',
+  door: 'crash! The door is closed.',
   block: 'crash! There are blocks in the way.',
   hole: 'crash! The cube almost fell into the hole.',
 };
@@ -15,9 +21,13 @@ const BLOCKED = {
 function drive(world, steps, fail) {
   const next = ahead(world, steps);
   if (next.blocker) fail(BLOCKED[next.blocker], 'crash');
-  world.x = next.x;
-  world.y = next.y;
-  return steps > 0 ? 'forward' : 'back';
+  if (laserAt(world, next.x, next.y)) fail('zap! The laser was on.', 'crash');
+  // On the ground, belts carry the cube on until something stops it.
+  const path = world.altitude === 0 ? rideFrom(world, next.x, next.y) : [{ x: next.x, y: next.y }];
+  const stop = path.findIndex((cell, i) => i > 0 && (blocker(world, cell.x, cell.y) || laserAt(world, cell.x, cell.y)));
+  if (stop > 0) path.length = stop;
+  for (const cell of path) moveTo(world, cell.x, cell.y);
+  return { name: steps > 0 ? 'forward' : 'back', path };
 }
 
 function turn(world, by) {
@@ -57,7 +67,7 @@ export const commands = {
   left: { params: [], returns: 'void', group: 'Moving', help: 'Turns a quarter turn to the left on the spot.', run: (world) => turn(world, -1) },
   right: { params: [], returns: 'void', group: 'Moving', help: 'Turns a quarter turn to the right on the spot.', run: (world) => turn(world, 1) },
   wallAhead: {
-    params: [], returns: 'bool', group: 'Moving', help: 'Answers true if the way ahead is blocked, otherwise false.',
+    params: [], returns: 'bool', group: 'Moving', help: 'Answers true if the way ahead is blocked, otherwise false. A closed door counts, a laser does not.',
     read: (world) => ahead(world).blocker !== null,
   },
   onPad: {
@@ -74,23 +84,30 @@ export const commands = {
       if (!isLanded(world)) fail('the cube has to land before it can pick up the parcel.');
       if (box.stays) fail('red parcels have to stay. The cube may only take the brown ones.');
       world.boxes.splice(world.boxes.indexOf(box), 1);
-      world.carried.push({ color: box.color });
-      return 'pickUp';
+      world.carried.push({ color: box.color, weight: box.weight });
+      return { name: 'pickUp', next: feedNext(world) };
     },
   },
   drop: {
-    params: [], returns: 'void', group: 'Parcels', help: 'Puts the top parcel in the cell in front, on the ground or on a roof.',
+    params: [], returns: 'void', group: 'Parcels', help: 'Puts the top parcel in the cell in front: on the ground, on a roof, on a belt or in a bin.',
     run(world, args, fail) {
       if (!world.carried.length) fail('the cube has nothing to drop.');
-      const { x, y, blocker } = ahead(world);
-      if (blocker === 'block') fail('the roof is higher than the cube. Fly up first.');
-      if (blocker || boxAt(world, x, y)) fail('there is no room for a parcel in front of the cube.');
-      const { color } = world.carried.at(-1);
+      const next = ahead(world);
+      if (next.blocker === 'block') fail('the roof is higher than the cube. Fly up first.');
+      const parcel = world.carried.at(-1);
+      const path = beltAt(world, next.x, next.y) ? rideFrom(world, next.x, next.y) : [{ x: next.x, y: next.y }];
+      const { x, y } = path.at(-1);
+      const bin = binAt(world, x, y);
       const roof = blockAt(world, x, y)?.color ?? null;
-      if (roof !== null && roof !== color) fail(`that is the ${colorName(roof)} roof, but the parcel is ${colorName(color)}.`);
+      const accepts = bin ? bin.colors : roof === null ? null : [roof];
+      if (accepts && !accepts.includes(parcel.color)) fail(`that is the ${accepts.map(colorName).join(' and ')} ${bin ? 'bin' : 'roof'}, but the parcel is ${colorName(parcel.color)}.`);
+      if (!bin && (blocker(world, x, y) || boxAt(world, x, y))) fail('there is no room for a parcel in front of the cube.');
+      if (!bin && beltAt(world, x, y)) fail('that belt leads nowhere, so the parcel would fall off.');
+      const delivered = Boolean(bin) || roof !== null;
       world.carried.pop();
-      if (roof === null) world.boxes.push({ x, y, color, stays: false });
-      return { name: 'drop', x, y, surface: Math.max(heightAt(world, x, y), 0), delivered: roof !== null };
+      if (bin) bin.count++;
+      if (!delivered) world.boxes.push({ x, y, ...parcel, stays: false });
+      return { name: 'drop', path, surface: Math.max(heightAt(world, x, y), 0), delivered };
     },
   },
   boxHere: {
@@ -108,13 +125,46 @@ export const commands = {
     show: (color) => ({ name: 'showColor', color }),
   },
   colorAhead: {
-    params: [], returns: 'int', group: 'Parcels', help: 'Reads the color of the roof in front of the cube. Answers BROWN if it has no color.',
-    read(world) { const { x, y } = ahead(world); return blockAt(world, x, y)?.color ?? COLORS.BROWN; },
+    params: [], returns: 'int', group: 'Parcels', help: 'Reads the color of the parcel, bin or roof in front of the cube. Answers BROWN if it has no color.',
+    read(world) { const { x, y } = ahead(world); return boxAt(world, x, y)?.color ?? binAt(world, x, y)?.colors?.[0] ?? blockAt(world, x, y)?.color ?? COLORS.BROWN; },
     show: (color) => ({ name: 'showColor', color }),
   },
   carrying: {
     params: [], returns: 'int', group: 'Parcels', help: 'Answers how many parcels the cube carries.',
     read: (world) => world.carried.length,
+  },
+
+  weigh: {
+    params: [], returns: 'int', group: 'Parcels', help: 'Weighs the parcel in the cube\'s cell, or the top one it carries. Works from the air too.',
+    read(world, fail) {
+      const parcel = parcelToScan(world);
+      if (!parcel) fail('there is no parcel here to weigh.');
+      return parcel.weight;
+    },
+    show: (value) => ({ name: 'showNumber', value }),
+  },
+  weighAhead: {
+    params: [], returns: 'int', group: 'Parcels', help: 'Weighs the parcel in the cell in front of the cube.',
+    read(world, fail) {
+      const { x, y } = ahead(world);
+      const parcel = boxAt(world, x, y);
+      if (!parcel) fail('there is no parcel in front of the cube to weigh.');
+      return parcel.weight;
+    },
+    show: (value) => ({ name: 'showNumber', value }),
+  },
+  swap: {
+    params: [], returns: 'void', group: 'Parcels', help: 'Lets the parcel under the cube and the one in front change places. The cube has to hover.',
+    run(world, args, fail) {
+      const { x, y } = ahead(world);
+      const here = boxAt(world, world.x, world.y);
+      const there = boxAt(world, x, y);
+      if (isLanded(world)) fail('the cube has to hover above the parcels to swap them. Fly up first.');
+      if (!here || !there) fail('swap() needs a parcel under the cube and one in front of it.');
+      Object.assign(here, { x, y });
+      Object.assign(there, { x: world.x, y: world.y });
+      return { name: 'swap', x, y };
+    },
   },
 
   // --- Building ---------------------------------------------------------------------
@@ -203,6 +253,39 @@ export const commands = {
     },
   },
 
+  // --- Security ---------------------------------------------------------------------
+  wait: {
+    params: [], returns: 'void', group: 'Security', help: 'Stands still for one move, while lasers go on and off.',
+    run: () => 'wait',
+  },
+  laserAhead: {
+    params: [], returns: 'bool', group: 'Security', help: 'Answers true if there is a laser in front of the cube and it is on right now.',
+    read(world) { const { x, y } = ahead(world); return laserAt(world, x, y); },
+  },
+  readScreen: {
+    params: [], returns: 'int', group: 'Security', help: 'Reads the number on the screen in front of the cube.',
+    read(world, fail) {
+      const { x, y } = ahead(world);
+      const screen = screenAt(world, x, y);
+      if (!screen) fail('there is no screen in front of the cube to read.');
+      return screen.value;
+    },
+    show: (value) => ({ name: 'showNumber', value }),
+  },
+  enterCode: {
+    params: ['int'], returns: 'void', group: 'Security', help: 'Types a code at the door in front of the cube. The right code opens it.',
+    run(world, [value], fail) {
+      const code = Math.trunc(Number(value));
+      const { x, y } = ahead(world);
+      const door = doorAt(world, x, y);
+      if (!door || door.code === null) fail('there is no code lock in front of the cube.');
+      const right = door.code === code;
+      if (!right && !world.patient) fail(`${code} is the wrong code. That set off the alarm.`);
+      if (right) door.open = true;
+      return { name: 'enterCode', value: code, right };
+    },
+  },
+
   // --- Reporting --------------------------------------------------------------------
   report: {
     params: ['int'], returns: 'void', group: 'Reporting', help: 'Shows a number on the cube\'s screen and sends it to the office.',
@@ -212,3 +295,14 @@ export const commands = {
     },
   },
 };
+
+// Everything the cube does takes one tick of time. Sensors take none.
+for (const command of Object.values(commands)) {
+  const { run } = command;
+  if (!run) continue;
+  command.run = (world, args, fail) => {
+    const action = run(world, args, fail);
+    world.time++;
+    return action;
+  };
+}

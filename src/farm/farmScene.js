@@ -3,15 +3,17 @@ import { MOOD } from '../scene/materials.js';
 import { chain, clamp, mix, scale, smooth, translate, turnZ } from '../scene/math.js';
 import { FLOOR, OUTDOORS } from '../scene/stages/floors.js';
 import { orbit } from '../scene/view.js';
-import { flowers, meadow, parts } from './parts.js';
+import { ACROSS_THE_ROAD, flowers, meadow, parts } from './parts.js';
 
 const SETTING = {
   light: OUTDOORS,
   floor: { kind: FLOOR.MEADOW, dark: [0.3, 0.45, 0.2], light: [0.45, 0.6, 0.28], mirror: false },
   sky: [0.68, 0.82, 0.93],
-  fog: 15.5,
 };
 const NOTHING = [0, 0, 0];
+const NEAR = { target: [2.45, 0.42, 1.15], distance: 11.9, pitch: 0.42 };
+const FAR = { target: [2.3, 0.42, 2.3], distance: 14.8, pitch: 0.47 };
+const CLEAR_AIR = 3.6; // how far behind the middle of the picture the fog begins
 const REST_MS = 14000; // how long the farm stays alive before the picture stands still, to save battery
 
 /** The farm on the start page. Shows the first `count` parts, and can raise new ones. */
@@ -19,7 +21,6 @@ export class FarmScene {
   constructor(view) {
     this.view = view;
     this.maxYaw = Math.PI;
-    this.camera = orbit({ target: [2.45, 0.42, 1.15], distance: 11.9, pitch: 0.42, halfAngleTan: Math.tan(0.3), aspect: 1.25 });
     this.cube = new CubeActor(view.renderer);
     this.meadow = view.renderer.mesh(meadow);
     this.built = [];   // one mesh for each part that stands
@@ -31,6 +32,7 @@ export class FarmScene {
   /** Draws the farm with `count` parts and `flowerCount` flowers, without animation. */
   show(count, flowerCount) {
     this.view.use(this);
+    this.stepBack = count > ACROSS_THE_ROAD ? 1 : 0;
     const { renderer } = this.view;
     for (const { mesh } of this.built.splice(count)) renderer.remove(mesh);
     while (this.built.length < Math.min(count, parts.length)) this.built.push(this.#make(parts[this.built.length]));
@@ -43,6 +45,7 @@ export class FarmScene {
   /** Builds the next parts one after another. `onPart(part)` is called as each one starts. */
   raise(howMany, onPart, done) {
     const part = parts[this.built.length];
+    const stepBack = this.built.length === ACROSS_THE_ROAD;
     if (!howMany || !part) { done?.(); this.rest(); return; }
     onPart(part);
     const made = this.#make(part);
@@ -53,6 +56,7 @@ export class FarmScene {
     this.view.animate({
       ms: 2300,
       frame: (t) => {
+        if (stepBack) this.stepBack = t * 1.6;
         // The cube rolls over, and the part grows out of the ground.
         const drive = smooth(clamp(t / 0.35, 0, 1));
         this.pose.x = mix(from.x, x, drive);
@@ -86,8 +90,15 @@ export class FarmScene {
     });
   }
 
+  /** Steps back when the farm grows across the road. */
+  camera(yaw, aspect) {
+    const e = smooth(clamp(this.stepBack, 0, 1));
+    const target = NEAR.target.map((from, i) => mix(from, FAR.target[i], e));
+    return orbit({ target, distance: this.#between('distance'), pitch: this.#between('pitch'), halfAngleTan: Math.tan(0.3), aspect: 1.25 })(yaw, aspect);
+  }
+
   look() {
-    return { setting: SETTING, beacon: [1, 0.62, 0.1], holes: [], ...CubeActor.shade(this.pose), altitude: 9 }; // no floor arrow here
+    return { setting: { ...SETTING, fog: this.#between('distance') + CLEAR_AIR }, beacon: [1, 0.62, 0.1], holes: [], ...CubeActor.shade(this.pose), altitude: 9 }; // no floor arrow here
   }
 
   items() {
@@ -100,6 +111,8 @@ export class FarmScene {
   }
 
   // --- Internals ----------------------------------------------------------------
+  #between(key) { return mix(NEAR[key], FAR[key], smooth(clamp(this.stepBack, 0, 1))); }
+
   #make(part) { return { part, mesh: this.view.renderer.mesh(part.build) }; }
 
   #place({ spins }) {

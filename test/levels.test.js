@@ -33,12 +33,14 @@ for (const level of levels) {
 
     for (let seed = 1; seed <= 40; seed++) {
       const world = createWorld(level.layout, createRandom(seed));
-      const things = [...world.walls, ...world.plants, ...world.blocks];
+      const things = [...world.walls, ...world.plants, ...world.blocks, ...world.screens, ...world.bins, ...world.belts, ...world.lasers, ...world.doors, ...world.plates];
       const cells = things.map((t) => `${t.x},${t.y}`);
       assert.equal(new Set(cells).size, cells.length, 'two things in the same cell');
       assert.equal(new Set(world.boxes.map((b) => `${b.x},${b.y}`)).size, world.boxes.length, 'two parcels in the same cell');
       for (const t of [...things, ...world.boxes, ...world.blueprint, world, world.pad ?? world]) assert.ok(isInside(t.x, t.y), 'outside the grid');
-      assert.ok(![...cells, ...world.boxes.map((b) => `${b.x},${b.y}`)].includes(`${world.x},${world.y}`), 'the cube starts on something');
+      // The only thing the cube may start on is a parcel that just arrived.
+      const underCube = world.feed ? cells : [...cells, ...world.boxes.map((b) => `${b.x},${b.y}`)];
+      assert.ok(!underCube.includes(`${world.x},${world.y}`), 'the cube starts on something');
       if (!world.blocks.length) for (const b of world.boxes) assert.ok(!cells.includes(`${b.x},${b.y}`), 'a parcel inside an obstacle');
     }
 

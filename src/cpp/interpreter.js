@@ -184,6 +184,17 @@ export function* execute(program, world, commands, constants = {}) {
         if (test) return yield* scoped(() => statement(node.then));
         return node.otherwise ? yield* scoped(() => statement(node.otherwise)) : null;
       }
+      case 'Switch': {
+        const value = Number(yield* evaluate(node.test));
+        yield event(node.line);
+        let start = -1;
+        for (const [i, { label }] of node.cases.entries()) if (label && Number(yield* evaluate(label)) === value) { start = i; break; }
+        if (start < 0) start = node.cases.findIndex(({ label }) => !label);
+        if (start < 0) return null;
+        // Runs on into the next case until there is a break, like in C++.
+        const signal = yield* scoped(() => list(node.cases.slice(start).flatMap(({ body }) => body)));
+        return signal === BREAK ? null : signal;
+      }
       case 'While':
         while (yield* evaluate(node.test)) {
           tick(node.line);

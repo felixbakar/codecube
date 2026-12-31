@@ -19,16 +19,19 @@ const TOOLS = [
   { id: 'block', label: 'Block', list: 'blocks', next: (cell, x, y) => (cell?.[2] >= MAX_BLOCKS ? null : [x, y, Math.max(cell?.[2] ?? 0, 0) + 1]) },
   { id: 'hole', label: 'Hole', list: 'blocks', next: (cell, x, y) => (cell?.[2] === -1 ? null : [x, y, -1]) },
   { id: 'plant', label: 'Plant', list: 'plants', next: (cell, x, y) => (cell ? null : [x, y, 10 + ((x * 37 + y * 23) % 60)]) },
+  { id: 'laser', label: 'Laser', list: 'lasers', next: (cell, x, y) => (cell ? null : [x, y, 2, 2, (x + y) % 4]) },
+  { id: 'belt', label: 'Belt', list: 'belts', next: (cell, x, y) => (cell?.[2] === 3 ? null : [x, y, (cell?.[2] ?? -1) + 1]) },
+  { id: 'bin', label: 'Bin', list: 'bins', next: toggle() },
   { id: 'rack', label: 'Tall obstacle', list: 'racks', next: toggle() },
   { id: 'low', label: 'Low obstacle', list: 'low', next: toggle() },
   { id: 'pad', label: 'Charging pad' },
   { id: 'cube', label: 'Cube' },
 ];
-const LISTS = ['boxes', 'red', 'racks', 'low', 'blocks', 'plants'];
-const PLACES = [['site', 'Building site'], ['warehouse', 'Warehouse'], ['town', 'Town'], ['greenhouse', 'Greenhouse']];
+const LISTS = ['boxes', 'red', 'racks', 'low', 'blocks', 'plants', 'lasers', 'belts', 'bins'];
+const PLACES = [['site', 'Building site'], ['warehouse', 'Warehouse'], ['town', 'Town'], ['greenhouse', 'Greenhouse'], ['vault', 'Vault'], ['factory', 'Factory']];
 const DEFAULT = {
   theme: 'site',
-  layout: { start: [0, 2, 0], boxes: [], red: [], racks: [], low: [], blocks: [], plants: [], pad: null },
+  layout: { start: [0, 2, 0], boxes: [], red: [], racks: [], low: [], blocks: [], plants: [], lasers: [], belts: [], bins: [], pad: null },
   code: '// Your floor, your rules.\nfor (int i = 0; i < 5; i++) {\n  left();\n  for (int j = 0; j <= i; j++) {\n    if (heightAhead() < 4) {\n      build();\n    }\n  }\n  right();\n  forward();\n}',
 };
 

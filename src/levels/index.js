@@ -3,12 +3,14 @@ import chapter2 from './chapter2.js';
 import chapter3 from './chapter3.js';
 import chapter4 from './chapter4.js';
 import chapter5 from './chapter5.js';
+import chapter6 from './chapter6.js';
+import chapter7 from './chapter7.js';
 
 /**
  * To add a chapter: create chapterN.js next to this file and list it here.
  * The map, the numbering and the tests pick it up on their own.
  */
-export const chapters = [chapter1, chapter2, chapter3, chapter4, chapter5];
+export const chapters = [chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels.map((level) => ({ ...level, chapter: chapter.id, theme: chapter.theme })))
   .map((level, index) => ({ ...level, number: index + 1 }));
