@@ -13,7 +13,7 @@ No framework, no bundler and no dependencies. The browser loads the modules in `
 | `src/cpp/` | Reads and runs C++: lexer → parser → analyzer → interpreter | Nothing else |
 | `src/game/` | The world, the cube's commands, rules and stars | `cpp` |
 | `src/levels/` | Chapters and levels, plain data | Nothing else |
-| `src/scene/` | The 3D view: models, animations, shaders | `game` (cell sizes and random numbers) |
+| `src/scene/` | The 3D view: models, animations, shaders. `flatScene.js` is the 2D backup for browsers without WebGL | `game` (cell sizes and random numbers) |
 | `src/ui/` | The screens: map, level, free floor, help, settings | All of the above |
 | `src/app/` | Storage, sound, routing, offline | Nothing else |
 | `styles/` | One file per area. Colors and fonts are in `tokens.css` | |

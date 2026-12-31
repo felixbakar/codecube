@@ -2,6 +2,11 @@
 
 All notable changes to CodeCube. Newest first.
 
+## 0.1.2 (2026-12-31)
+
+### Added
+- A flat view from above for browsers without WebGL, so the game can always be played.
+
 ## 0.1.1 (2026-12-31)
 
 ### Changed

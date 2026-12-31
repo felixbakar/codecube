@@ -17,9 +17,7 @@ const root = document.getElementById('app');
 async function start() {
   const store = await new Store(await openStorage()).load();
   const sound = new Sound(() => store.settings.sound);
-  let stage = null;
-  try { stage = createStage(store); } catch (error) { console.error(error); }
-  const app = { store, sound, stage };
+  const app = { store, sound, stage: createStage(store) };
 
   let current = null;
   let mapScroll = 0;
@@ -32,33 +30,23 @@ async function start() {
     scrollTo(0, view.isMap ? mapScroll : 0);
     view.enter?.();
   };
-  const needsStage = (make) => stage ? make() : noGraphics();
 
   startRouter({
     '': () => show({ ...mapView(app), isMap: true }),
     level: (id) => {
       const level = findLevel(id);
-      if (level) show(needsStage(() => levelView({ ...app, level })));
+      if (level) show(levelView({ ...app, level }));
       else navigate('');
     },
-    free: () => show(needsStage(() => freeView(app))),
+    free: () => show(freeView(app)),
     help: () => show(helpView()),
-    settings: () => show(settingsView({ ...app, stage: stage ?? { applyQuality() {} } })),
+    settings: () => show(settingsView(app)),
   }, () => navigate(''));
 
   addEventListener('pagehide', () => store.flush());
   document.documentElement.dataset.ready = 'true';
   keepStorage();
   startOffline();
-}
-
-function noGraphics() {
-  return {
-    element: el('main.page', {}, el('h1', {}, 'The 3D view can\'t start'),
-      el('p', {}, 'CodeCube needs WebGL, and this browser has it turned off. Try another browser, or close other tabs and reload.'),
-      el('a.button', { href: '#/' }, 'All levels')),
-    title: 'No 3D view',
-  };
 }
 
 start().catch((error) => {
