@@ -1,3 +1,4 @@
+import { arrivals } from './farmland.js';
 import { BLOCK } from './models/blocks.js';
 import { JOINT } from './models/cube.js';
 import { MOOD, SCREEN_PAINT } from './materials.js';
@@ -259,6 +260,50 @@ export const animations = {
     };
   },
 
+  // --- The farm ----------------------------------------------------------------
+  raise: (pose, world, work) => farmWork(pose, world, work, work.height > 0 ? 'lower' : 'raise'),
+  grow: (pose, world, work) => farmWork(pose, world, work, 'raise'),
+  letOut: (pose, world, work) => farmWork(pose, world, work, 'hop'),
+  plow(pose, world, work) {
+    const { ms, frame } = farmWork(pose, world, work, 'raise');
+    const { cos, sin } = heading(pose);
+    return {
+      ms,
+      frame(t) {
+        frame(t);
+        const throwing = between(t, 0.2, 0.75);
+        pose.loose = throwing > 0 && throwing < 1 ? [-0.6, -0.2, 0.25, 0.6].map((side, i) => ({
+          mesh: 'clod', scale: 1.5 * (1 - throwing * 0.7), y: Math.sin(throwing * Math.PI) * (0.7 + i * 0.1),
+          x: work.x + (cos * (i % 2 ? 0.4 : -0.2) - sin * side * 1.4) * throwing, z: work.y + (sin * (i % 2 ? 0.4 : -0.2) + cos * side * 1.4) * throwing,
+        })) : [];
+      },
+    };
+  },
+
+  /** The rocket shakes, lifts and leaves a cloud behind. */
+  launch(pose) {
+    const from = { ...pose };
+    const [x, z] = [2, 1]; // the launch pad, seen from the last part of the farm
+    return {
+      ms: 4200,
+      frame(t) {
+        const flight = between(t, 0.22, 1);
+        pose.farm.lift = t < 0.22 ? Math.abs(Math.sin(t * 160)) * 0.012 : flight ** 2.2 * 14;
+        pose.look = mix(from.look, 0, smooth(Math.min(t * 6, 1)));
+        pose.arm = mix(from.arm, 2.8, smooth(between(t, 0.3, 0.5)));
+        Object.assign(pose, { mood: MOOD.happy, mouth: 2.2 });
+        pose.loose = [];
+        if (t > 0.06 && pose.farm.lift < 12) pose.loose.push({ mesh: 'flame', x, z, y: 0.16 + pose.farm.lift, scale: 1 + Math.abs(Math.sin(t * 190)) * 0.35 });
+        for (let i = 0; i < 16; i++) {
+          const life = between(t, 0.06 + i * 0.024, 0.55 + i * 0.026);
+          if (life <= 0 || life >= 1) continue;
+          const a = i * 2.4;
+          pose.loose.push({ mesh: 'smoke', x: x + Math.cos(a) * life * 1.5, z: z + Math.sin(a) * life * 1.1, y: 0.12 + life * 0.35 + (i % 4) * 0.05, scale: Math.sin(life * Math.PI) * (0.7 + (i % 3) * 0.35) + 0.001 });
+        }
+      },
+    };
+  },
+
   // --- Growing -----------------------------------------------------------------
   water(pose, world, { x, y }) {
     const from = { ...pose };
@@ -408,6 +453,24 @@ function drive(pose, world, sign, path) {
       // The bumper nudges the parcel, so the two never overlap.
       const reach = (pose.x - world.x) * cos + (pose.z - world.y) * sin + BUMPER;
       if (reach > 0) { pushed.x = world.x + cos * reach; pushed.z = world.y + sin * reach; }
+    },
+  };
+}
+
+/** The cube works, and a new piece of the farm arrives. `arrival` is a name from src/scene/farmland.js. */
+function farmWork(pose, world, { x, y, height, pieces }, arrival) {
+  const from = { ...pose };
+  const reach = height ? 2.1 : WORKING_ARM;
+  Object.assign(pose.farm, { fresh: pieces, busy: { x, y }, place: null });
+  return {
+    ms: 700,
+    frame(t) {
+      pose.look = from.look * Math.max(1 - t * 3, 0);
+      pose.arm = t < 0.7 ? mix(from.arm, reach, smooth(between(t, 0, 0.25))) + Math.sin(t * 40) * 0.12 * between(t, 0.2, 0.3) * (1 - between(t, 0.6, 0.7)) : pose.arm;
+      const e = between(t, 0.15, 0.8);
+      pose.farm.place = e > 0 ? arrivals[arrival](e) : null;
+      if (t > 0.7) restArms(pose, between(t, 0.7, 1), reach);
+      if (t === 1) Object.assign(pose.farm, { fresh: [], busy: null });
     },
   };
 }

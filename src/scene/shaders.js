@@ -38,6 +38,7 @@ uniform float uAltitude;   // the shade and the arrow fade when the cube flies
 uniform float uFloorAlpha; // below 1 lets the mirrored scene shine through
 uniform float uFloorKind, uMirror;  // see FLOOR in stages/index.js
 uniform vec3 uFloorDark, uFloorLight, uSun, uSky, uGround;
+uniform vec4 uGhost;       // color of something that isn't built yet, w is 1 to turn it on
 uniform vec4 uFog;         // color, and how far away it starts (0 is no fog)
 uniform vec3 uHoles[12];   // x, z and depth of dug cells
 uniform float uHoleCount;
@@ -79,6 +80,13 @@ void main() {
   if (vMaterial > 1.5 && vMaterial < 2.5) { gl_FragColor = vec4(vColor, 1.); return; }
   if (vMaterial > 6.5) { gl_FragColor = vec4(vMaterial > 7.5 ? uBeacon : uFace, 1.); return; }
 
+  if (uGhost.w > .5) { // every other pixel, so what is behind shines through
+    if (mod(floor(gl_FragCoord.x * .5) + floor(gl_FragCoord.y * .5), 2.) < 1.) discard;
+    vec3 g = normalize(vNormal);
+    gl_FragColor = vec4(uGhost.rgb * (.62 + .38 * abs(g.y) + .16 * g.x), 1.);
+    return;
+  }
+
   vec3 n = normalize(vNormal), v = normalize(uEye - vWorld), base = vColor;
   if (dot(n, v) < 0.) n = -n; // leaves and other thin things are lit on both sides
   float gloss = vMaterial, alpha = 1., ambient = 1., arrow = 0., isFloor = 0.;
@@ -116,6 +124,11 @@ void main() {
       base *= 1. - .45 * smoothstep(.465, .49, max(tile.x, tile.y));
       if (outside < .03) base = mix(base, vec3(.95, .93, .86), line * .55);
     } else if (uFloorKind < 4.5) base = grass(p); // meadow
+    else if (uFloorKind > 6.5) { // a mown part of the meadow, with chalk lines
+      float mown = smoothstep(.05, -.02, outside + .05 * (noise(p * 9.) - .5));
+      base = grass(p) * mix(.9, .97 + .07 * step(.5, fract((floor(p.x + .5) + floor(p.y + .5)) * .5 + .25)), mown);
+      if (outside < .03) base = mix(base, vec3(.95, .96, .88), line * .42 * wear);
+    }
     else if (uFloorKind > 5.5) { // cutting mat on a wooden table
       vec2 fine = abs(fract(p * 5. + .5) - .5);
       float small = smoothstep(.46, .49, max(fine.x, fine.y));

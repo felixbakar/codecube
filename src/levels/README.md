@@ -41,6 +41,7 @@ The grid is 6 columns by 4 rows, `[0, 0]` is the back left corner. A level uses 
 | Vault | `lasers: [[x, y, on, off, phase]]`, `doors: [[x, y, id, code]]`, `plates: [[x, y, id]]` open the door with the same id, `screens: [[x, y, number]]`, `patient: true` allows wrong codes |
 | Factory | `feed: [x, y, [[color, weight]]]` is where parcels arrive one at a time, `belts: [[x, y, direction]]`, `bins: [[x, y, color]]` (a list of colors, or none for any) |
 | Circuit board | `board: { duration, parts, goal }`, see `src/game/board.js`. Programs run in Arduino style, with setup() and loop() |
+| The farm | `farm: { area, standing, blocked, jobs }`, see `src/game/farmwork.js`. `farm.js` makes this for you |
 | Sorting | `boxes: [[x, y, color, weight]]` with `order: 'sorted'` or `'heaviest last'` |
 
 Colors are in `src/game/colors.js`. `low` is an obstacle for cells with something to see behind them.
@@ -48,7 +49,26 @@ Colors are in `src/game/colors.js`. `low` is an obstacle for cells with somethin
 Then add a solution with the same `id` to `src/levels/solutions.js`. Players who are stuck can see it. The tests check that it
 clears the level, reaches the target and that the starting code does not already win.
 
-A new level also needs a new part of the farm in `src/farm/parts.js`. Add it at the end of the list.
+## The farm course
+
+`farm.js` is a course of its own, played in order. Its levels look a bit different, because each one starts with
+everything the player built before:
+
+```js
+{
+  id: 'farm-roof', title: 'The roof', task: '…', hints: ['…', '…'], target: 8, win: '…',
+  area: 'yard',                 // which part of the farm the cells show, see src/farm/areas.js
+  start: [1, 1, 3],
+  blocked: [[0, 0]],            // cells with something in the way
+  jobs: [                       // what there is to do, one step for each command
+    { at: [1, 0], steps: [high(2, build('the roof beams'))] },
+    { at: [2, 0], flat: true, steps: [dig('…'), plant('…', '…'), letOut('…')] },
+  ],
+  vary: (random, jobs) => { jobs[0].ready = random.int(0, 1); }, // optional, changes the work for every run
+}
+```
+
+The names are pieces from `src/farm/parts.js`. Every piece has to be built exactly once.
 
 ## Adding a chapter
 

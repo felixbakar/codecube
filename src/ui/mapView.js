@@ -1,28 +1,33 @@
 import { el, icon, star } from '../app/dom.js';
-import { farmProgress } from '../farm/progress.js';
-import { chapters, levels } from '../levels/index.js';
+import { flowers } from '../farm/parts.js';
+import { farmProgress, isOpen } from '../farm/progress.js';
+import { TopView } from '../farm/topView.js';
+import { chapters, course, courseChapter, levels } from '../levels/index.js';
 
 const BOXES_PER_SHELF = 3;
-const MAX_REPLAY = 3; // parts to watch being built after a longer break
 
 /** Chapters the player has opened or closed since the game started: { [id]: boolean }. */
 const opened = new Map();
 
-/** Start page: the player's farm, and the levels of every chapter. */
-export function mapView({ store, stage, sound }) {
-  const next = levels.find((level) => !store.stars(level.id).clear);
+/** Start page: the player's farm, the next thing to do, and every level. */
+export function mapView({ store, stage }) {
+  const next = levels.find((level) => !store.stars(level.id).clear) ?? null;
   const started = levels.some((level) => store.stars(level.id).clear);
   const farm = farmProgress(store);
-  const news = el('p.farm-status', { 'aria-live': 'polite' }, describe(farm));
   const picture = el('div.farm-picture');
 
   const element = el('main.map', {},
     el('header.hero', {}, picture, el('h1', {}, 'CodeCube')),
-    news,
-    next
-      ? el('a.button.go.continue', { href: `#/level/${next.id}` }, started ? `Continue: ${next.number}. ${next.title}` : `Start: ${next.title}`)
-      : el('p.all-done', {}, 'You have solved every level. Go for the missing stars, or build something on the free floor.'),
-    el('section.chapters', { 'aria-label': 'Chapters' }, chapters.map((chapter) => chapterRow(chapter, store, next))),
+    el('p.farm-status', {}, describe(farm)),
+    farm.next ? el('a.button.go.continue', { href: `#/level/${farm.next.id}` }, `Build part ${farm.next.number}: ${farm.next.title}`) : null,
+    next ? el(`a.button.continue${farm.next ? '' : '.go'}`, { href: `#/level/${next.id}` }, started ? `Continue: ${next.number}. ${next.title}` : `Learn from the start: ${next.title}`) : null,
+    next || farm.next ? null : el('p.all-done', {}, 'You have solved every level. Go for the missing stars, or build something on the free floor.'),
+    el('section.chapters', { 'aria-label': 'Chapters' },
+      chapterRow(courseChapter, course, store, farm.next, false),
+      chapters.map((chapter) => {
+        const own = levels.filter((level) => level.chapter === chapter.id);
+        return chapterRow(chapter, own, store, next, own.includes(next));
+      })),
     el('nav.more', { 'aria-label': 'More' },
       el('a', { href: '#/free' }, el('strong', {}, 'Free floor'), 'Build your own layout and try any code'),
       el('a', { href: '#/help' }, icon('book'), 'Commands and C++'),
@@ -32,41 +37,39 @@ export function mapView({ store, stage, sound }) {
     element,
     title: null,
     enter() {
-      if (!stage.farm) {
-        picture.classList.add('still');
-        news.textContent = `This browser can't draw in 3D, so here is a picture of the finished farm. ${farm.built} of ${farm.total} parts built.`;
-        store.sawFarm(farm.built);
-        return;
-      }
+      if (!stage.farm) { picture.append(farmFromAbove(farm)); return; }
       picture.append(stage.canvas);
       stage.canvas.setAttribute('aria-label', `Your farm. ${describe(farm)}`);
-      const from = Math.max(Math.min(store.farmSeen, farm.built), farm.built - MAX_REPLAY);
-      stage.farm.show(from, farm.flowers);
-      store.sawFarm(farm.built);
-      stage.farm.raise(farm.built - from, (part) => {
-        news.textContent = `New on your farm: ${part.name}.`;
-        sound.play('build');
-      }, () => { if (farm.built > from) sound.play('cheer'); });
+      stage.farm.show(farm.pieces, farm.flowers);
+      stage.farm.rest();
     },
     leave: () => stage.stop(),
   };
 }
 
 function describe({ built, total, next }) {
-  if (!built) return 'This meadow is yours. Every level you solve builds a part of your farm.';
-  if (!next || built >= total) return 'Your farm is complete. Every star still adds a flower.';
-  return `${built} of ${total} parts built. Next: ${next.name}.`;
+  if (!built) return 'This meadow is yours. Write code, and the cube builds a farm on it, one part at a time.';
+  if (!next) return 'Your farm is complete. Stars from the other levels still grow flowers.';
+  return `${built} of ${total} parts of your farm are built.`;
+}
+
+/** The same farm without 3D, for browsers that have no WebGL. */
+function farmFromAbove(farm) {
+  const view = new TopView({ left: -3.6, top: -2.6, width: 12, height: 10, scale: 80 });
+  view.add(farm.pieces);
+  view.paint(flowers(farm.flowers));
+  view.canvas.setAttribute('role', 'img');
+  view.canvas.setAttribute('aria-label', `Your farm from above. ${describe(farm)}`);
+  return view.canvas;
 }
 
 /** One chapter: a row with its picture and stars, that opens to shelves with a parcel for each level. */
-function chapterRow(chapter, store, next) {
-  const own = levels.filter((level) => level.chapter === chapter.id);
+function chapterRow(chapter, own, store, next, startsOpen) {
   const rows = [];
   for (let i = 0; i < own.length; i += BOXES_PER_SHELF) rows.push(own.slice(i, i + BOXES_PER_SHELF));
   const picture = (look, loading) => (chapter.picture ? el(`img.${look}`, { src: `./assets/${chapter.picture}`, alt: '', width: 1000, height: 425, loading, decoding: 'async' }) : null);
   const earned = store.countStars(own);
-  const isOpen = opened.get(chapter.id) ?? own.includes(next);
-  return el('details.chapter', { 'data-theme': chapter.theme, open: isOpen, ontoggle: (event) => opened.set(chapter.id, event.currentTarget.open) },
+  return el('details.chapter', { 'data-theme': chapter.theme, open: opened.get(chapter.id) ?? startsOpen, ontoggle: (event) => opened.set(chapter.id, event.currentTarget.open) },
     el('summary', {},
       picture('thumb', 'eager'),
       el('div.chapter-name', {}, el('h2', {}, chapter.title), el('p', {}, chapter.about)),
@@ -74,7 +77,16 @@ function chapterRow(chapter, store, next) {
       icon('chevron')),
     el('div.rack', {},
       picture('stage-picture', 'lazy'),
-      rows.map((shelf) => el('ol.shelf', { start: String(shelf[0].number) }, shelf.map((level) => el('li', {}, parcel(level, store, level === next)))))));
+      rows.map((shelf) => el('ol.shelf', { start: String(shelf[0].number) }, shelf.map((level) => el('li', {}, isOpen(level, store) ? parcel(level, store, level === next) : lockedParcel(level)))))));
+}
+
+/** A part of the farm that has to wait for the ones before it. */
+function lockedParcel({ number, title }) {
+  return el('div.parcel.locked', {},
+    el('span.label', {},
+      el('span.number', {}, String(number)),
+      el('span.name', {}, title),
+      el('span.wait', {}, icon('lock'), 'Locked')));
 }
 
 function parcel(level, store, isNext) {
@@ -83,7 +95,7 @@ function parcel(level, store, isNext) {
   const count = stars.filter(Boolean).length;
   return el(`a.parcel${isNext ? '.next' : ''}${count ? '.open' : ''}`, {
     href: `#/level/${level.id}`,
-    'aria-label': `Level ${level.number}: ${level.title}. ${count} of 3 stars.`,
+    'aria-label': `${level.isCourse ? 'Part' : 'Level'} ${level.number}: ${level.title}. ${count} of 3 stars.`,
   },
   el('span.label', {},
     el('span.number', {}, String(level.number)),

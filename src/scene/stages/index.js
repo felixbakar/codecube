@@ -1,5 +1,6 @@
 import { bench } from './bench.js';
 import { factory } from './factory.js';
+import { farm } from './farm.js';
 import { FLOOR } from './floors.js';
 import { greenhouse } from './greenhouse.js';
 import { site } from './site.js';
@@ -19,5 +20,5 @@ import { warehouse } from './warehouse.js';
  *   hasRoofs                     true if stacks of blocks get a roof
  *   setting                      { light, floor, sky, fog }
  */
-export const stages = { warehouse, site, town, greenhouse, vault, factory, bench };
+export const stages = { warehouse, site, town, greenhouse, vault, factory, bench, farm };
 export { FLOOR };

@@ -1,11 +1,16 @@
+import { standingNow, TopView } from '../farm/topView.js';
 import { inputAt, isInput } from '../game/board.js';
+import { MARK } from './models/marks.js';
 import { blueprintMistakes, COLS, DIRECTIONS, heightAt, isLaserOn, ROWS } from '../game/world.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const MS = { forward: 420, back: 420, turn: 340, pickUp: 520, drop: 520, report: 700, build: 420, dig: 420, water: 520, swap: 600, enterCode: 600 };
+const MS = { forward: 420, back: 420, turn: 340, pickUp: 520, drop: 520, report: 700, build: 420, dig: 420, water: 520, swap: 600, enterCode: 600, raise: 420, plow: 420, grow: 380, letOut: 420, launch: 1500 };
 const FACE = { calm: '#40f2ff', cheer: '#59ff73', crash: '#ff3826', puzzled: '#ffbf33' };
 const PAINT = ['#c08a56', '#bd1f1a', '#248a45', '#1f58bd'];
 const GROUND = { warehouse: '#b9bfc3', site: '#b99872', town: '#9a9da2', greenhouse: '#cdb999', vault: '#8b95a3', factory: '#aab5b0', bench: '#2f6b5e' };
+const VIEW = { left: -0.75, top: -0.75, width: COLS + 0.5, height: ROWS + 0.8 };
+const MARK_PAINT = Object.fromEntries(Object.entries(MARK).map(([kind, color]) => [kind, `rgb(${color.map((c) => Math.round(c * 255)).join(' ')})`]));
+const KIND = { BUILD: 'build', DIG: 'dig', PLANT: 'plant', ANIMAL: 'animal' };
 
 function draw(name, attributes, ...children) {
   const node = document.createElementNS(SVG, name);
@@ -24,7 +29,7 @@ const label = (x, y, text, look = {}) => draw('text', { x, y, 'text-anchor': 'mi
 export class FlatScene {
   constructor({ speed = () => 1 } = {}) {
     this.speed = speed;
-    this.canvas = draw('svg', { viewBox: `-0.75 -0.75 ${COLS + 0.5} ${ROWS + 0.8}`, class: 'scene flat' });
+    this.canvas = draw('svg', { viewBox: Object.values(VIEW).join(' '), class: 'scene flat' });
     this.things = draw('g', {});
     this.canvas.append(this.things);
     this.onTapCell = null;
@@ -37,6 +42,7 @@ export class FlatScene {
   show(world, theme = 'warehouse') {
     this.stop();
     this.theme = theme;
+    this.farm = null; // the picture of the farm behind the cells
     this.eyes = draw('path', { d: 'M.12-.12v.08M.12.12v-.08', stroke: FACE.calm, 'stroke-width': 0.09 });
     this.cube?.remove();
     this.number?.remove();
@@ -67,17 +73,40 @@ export class FlatScene {
 
   #paint(world) {
     const wrong = new Set(blueprintMistakes(world).map((m) => `${m.x},${m.y}`));
-    const cells = [draw('rect', { x: -0.56, y: -0.56, width: COLS + 0.12, height: ROWS + 0.12, fill: 'none', stroke: '#f5b70a', 'stroke-width': 0.06 })];
+    const cells = [this.#farmPicture(world), draw('rect', { x: -0.56, y: -0.56, width: COLS + 0.12, height: ROWS + 0.12, fill: 'none', stroke: '#f5b70a', 'stroke-width': 0.06 })];
     for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) cells.push(draw('g', { 'data-cell': `${x},${y}` }, square(x, y, 0.96, { fill: GROUND[this.theme] }), ...this.#cell(world, x, y, wrong)));
+      for (let x = 0; x < COLS; x++) cells.push(draw('g', { 'data-cell': `${x},${y}` }, square(x, y, 0.96, world.farm ? { fill: '#fff', 'fill-opacity': 0.12, stroke: '#fff', 'stroke-opacity': 0.5, 'stroke-width': 0.015 } : { fill: GROUND[this.theme] }), ...this.#cell(world, x, y, wrong)));
     }
     if (world.board) cells.push(draw('rect', { x: 0.8, y: -0.42, width: 3.4, height: 0.84, rx: 0.06, fill: '#0d1720' }), label(2.5, 0.1, 'ESP32', { fill: '#cdd6de' }));
     this.things.replaceChildren(...cells);
   }
 
+  /** Everything on the farm from above. Only what is new is painted each time. */
+  #farmPicture({ farm }) {
+    if (!farm) return '';
+    const names = standingNow(farm);
+    if (!this.farm || names.length < this.farm.count) this.farm = { view: TopView.of(farm.area, { ...VIEW, scale: 110 }), count: 0 };
+    if (names.length > this.farm.count) {
+      this.farm.view.add(names.slice(this.farm.count));
+      this.farm.count = names.length;
+      this.farm.image = this.farm.view.toImage();
+    }
+    this.farm.image ??= this.farm.view.toImage();
+    return draw('image', { href: this.farm.image, x: VIEW.left, y: VIEW.top, width: VIEW.width, height: VIEW.height });
+  }
+
   #cell(world, x, y, wrong) {
     const here = (list) => list.find((thing) => thing.x === x && thing.y === y);
     const parts = [];
+    const job = here(world.farm?.jobs ?? []);
+    const step = job?.steps[job.done];
+    if (step) {
+      const left = job.steps.length - job.done;
+      parts.push(square(x, y, 0.9, { fill: 'none', stroke: MARK_PAINT[step.kind], 'stroke-width': 0.07, 'stroke-dasharray': '0.3 0.13' }),
+        draw('rect', { x: x - 0.4, y: y - 0.2, width: 0.8, height: 0.44, rx: 0.05, fill: '#0d1720' }),
+        label(x, y - 0.02, KIND[step.kind], { fill: MARK_PAINT[step.kind], 'font-size': 0.2 }),
+        label(x, y + 0.18, step.height ? `${left} left  ↑${step.height}` : `${left} left`, { fill: '#fff', 'font-size': 0.16 }));
+    }
     const height = heightAt(world, x, y);
     const roof = here(world.blocks)?.color ?? null;
     if (height > 0) parts.push(square(x, y, 0.88, { fill: roof === null ? '#b35c40' : PAINT[roof] }), label(x, y + 0.1, height, { fill: '#fff' }));

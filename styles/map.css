@@ -6,7 +6,7 @@
 }
 .farm-picture { aspect-ratio: 1.2; }
 .farm-picture .scene { aspect-ratio: auto; height: 100%; }
-.farm-picture.still { background: url("../assets/hero.webp") center / cover; }
+.farm-picture canvas:not(.scene) { display: block; width: 100%; height: 100%; }
 .hero h1 {
   position: absolute;
   inset: 0 auto auto 0;
@@ -17,8 +17,8 @@
   line-height: 1;
   pointer-events: none;
 }
-.farm-status { margin-top: 12px; min-height: 3em; font-size: 18px; line-height: 1.4; }
-.continue { width: 100%; min-height: 56px; margin-top: 6px; font-size: 18px; }
+.farm-status { margin-top: 12px; font-size: 18px; line-height: 1.4; }
+.continue { width: 100%; min-height: 56px; margin-top: 10px; font-size: 18px; }
 .all-done { margin-top: 16px; }
 
 .chapters { margin-top: 24px; border-top: 1px solid var(--line); }
@@ -53,6 +53,7 @@
 .chapter[data-theme="greenhouse"] { --post: #f2f4f0; --plank: #b98d5b; --box: #b5623c; --box-edge: #8e4627; --strip: #cf8058; }
 .chapter[data-theme="vault"] { --post: #7d8794; --plank: #565f6b; --box: #d9a52e; --box-edge: #a87b14; --strip: #f0c75a; }
 .chapter[data-theme="factory"] { --post: #2b6f69; --plank: #1f2529; --box: #cf7a2a; --box-edge: #9d5714; --strip: #eba45c; }
+.chapter[data-theme="farm"] { --post: #8f2f22; --plank: #6d4726; --box: #d9b04a; --box-edge: #a77f22; --strip: #efce78; }
 .chapter[data-theme="bench"] { --post: #a5753f; --plank: #7a5229; --box: #17323a; --box-edge: #0b1c21; --strip: #d9a93c; }
 .rack { margin-bottom: 26px; border: solid var(--post); border-width: 0 9px; background: var(--sunken); }
 .stage-picture { display: block; width: calc(100% + 18px); max-width: none; height: auto; margin: 0 -9px; border-radius: 4px 4px 0 0; }
@@ -95,6 +96,9 @@
 .parcel .number { font: 700 26px/1.1 var(--display); }
 .parcel .name { flex: 1; font-size: 13px; line-height: 1.25; font-weight: 500; overflow-wrap: break-word; }
 .parcel .stars { display: flex; gap: 1px; font-size: 15px; color: #8d8a80; }
+.parcel.locked { filter: saturate(.35); opacity: .72; }
+.parcel .wait { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.parcel .wait .icon { width: 15px; height: 15px; }
 .parcel.next { outline: 4px solid var(--go); outline-offset: 0; }
 
 .more { display: grid; margin-top: 36px; border-top: 1px solid var(--line); }

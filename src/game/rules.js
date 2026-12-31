@@ -1,6 +1,7 @@
 import { execute, CodeError } from '../cpp/index.js';
 import { boardProblem } from './board.js';
 import { commands, constants, runOptions } from './commands.js';
+import { farmProblem } from './farmwork.js';
 import { createRandom } from './random.js';
 import { blueprintMistakes, boxAt, createWorld, isInOrder, isLanded, isOnPad } from './world.js';
 
@@ -11,6 +12,7 @@ export const NEEDS = {
   loop: 'a loop',
   for: 'a for loop',
   while: 'a while loop',
+  nested: 'a loop inside a loop',
   if: 'an if',
   else: 'an else',
   switch: 'a switch',
@@ -33,6 +35,8 @@ export function countBoxesLeft(world) {
 /** Did the cube finish the job? Returns null when it did, otherwise what is missing. */
 export function whatIsMissing(world, level) {
   if (world.board) return boardProblem(world.board);
+  const work = world.farm ? farmProblem(world.farm) : null;
+  if (work) return work;
   if (world.order && !isInOrder(world)) return world.order === 'sorted' ? 'The code finished, but the parcels aren\'t in order yet, lightest to the left.' : 'The code finished, but the heaviest parcel isn\'t last.';
   const left = countBoxesLeft(world);
   if (left && !level.leaveBoxes && !world.order) return `The code finished, but ${left} ${left === 1 ? 'parcel is' : 'parcels are'} still there. What\'s missing?`;

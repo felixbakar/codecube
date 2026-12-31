@@ -4,7 +4,8 @@
  *   drafts    { [levelId]: { code, help } }
  *   settings  { sound, speed, quality }
  *   free      { layout, code, theme }
- *   farm      { seen }  how many parts of the farm the player has watched being built
+ *
+ * The farm needs nothing of its own. It is built from the stars, see src/farm/progress.js.
  *
  * SAVE_VERSION is written to backups. When the format changes, raise it and add
  * a step to `migrate`. Never drop data a player already has.
@@ -16,7 +17,6 @@ const EMPTY = {
   drafts: {},
   settings: { sound: true, speed: 1, quality: 'auto', autoQuality: 0 },
   free: null,
-  farm: { seen: 0 },
 };
 const KEYS = Object.keys(EMPTY);
 
@@ -89,12 +89,6 @@ export class Store {
     return this.#save('free');
   }
 
-  get farmSeen() { return this.data.farm.seen; }
-  sawFarm(seen) {
-    this.data.farm = { seen };
-    return this.#save('farm');
-  }
-
   // --- Backup ---------------------------------------------------------------------
   toBackup() {
     return JSON.stringify({ app: 'codecube', version: SAVE_VERSION, savedAt: new Date().toISOString(), ...this.data }, null, 2);
@@ -116,8 +110,6 @@ export class Store {
   async clearProgress() {
     this.data.progress = {};
     this.data.drafts = {};
-    this.data.farm = { seen: 0 };
-    await this.#save('farm');
     await this.#save('progress');
     await this.#save('drafts');
   }

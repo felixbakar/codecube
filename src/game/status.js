@@ -1,4 +1,5 @@
 import { inputAt, isInput } from './board.js';
+import { stepsLeft } from './farmwork.js';
 import { blueprintMistakes } from './world.js';
 import { countBoxesLeft } from './rules.js';
 
@@ -9,6 +10,7 @@ export function statusOf(world, start) {
     const { board } = world;
     return [`Time: ${(board.time / 1000).toFixed(1)} s`, ...board.parts.filter(isInput).map((part) => `Pin ${part.pin}: ${part.kind === 'button' ? (inputAt(part, board.time) ? 'HIGH' : 'LOW') : inputAt(part, board.time)}`)].join('   ');
   }
+  if (start.farm && stepsLeft(start.farm)) facts.push(`Work left: ${stepsLeft(world.farm)}`);
   if (start.order) facts.push(`Weights: ${[...world.boxes].sort((a, b) => a.x - b.x).map((b) => b.weight).join(' ')}`);
   else if (countBoxesLeft(start)) facts.push(`Parcels left: ${countBoxesLeft(world)}`);
   if (start.carried.length || (world.carried.length && (start.blocks.length || start.bins.length))) facts.push(`Carrying: ${world.carried.length}`);

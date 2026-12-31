@@ -26,6 +26,11 @@ const THREE_WAYS = `  switch (color) {
       break;
   }`;
 
+// The farm: one step to the right when facing up, all the work in front, and flying up to it.
+const STEP_RIGHT = 'right();\nforward();\nleft();';
+const FINISH = 'while (workAhead()) {\nbuild();\n}';
+const CLIMB = 'while (heightAhead() > height()) {\nup();\n}';
+
 /** A program for the circuit board. */
 const sketch = (setup, body, top = '') => `${top}void setup() {\n  ${setup.join('\n  ')}\n}\nvoid loop() {\n${body}\n}`;
 const onOff = (test, pin) => `if (${test}) {\n  digitalWrite(${pin}, HIGH);\n} else {\n  digitalWrite(${pin}, LOW);\n}`;
@@ -214,4 +219,26 @@ report(count);`,
   millis: sketch(['pinMode(6, OUTPUT);', 'pinMode(4, OUTPUT);'], `${onOff('millis() / 300 % 2 == 0', 6)}\n${onOff('millis() / 500 % 2 == 0', 4)}`),
   'fix-board': sketch(['pinMode(5, OUTPUT);', 'pinMode(9, INPUT_PULLUP);'], 'if (digitalRead(9) == LOW) {\n  digitalWrite(5, HIGH);\n  delay(200);\n  digitalWrite(5, LOW);\n  delay(200);\n}'),
   'exam-8': sketch(['pinMode(5, OUTPUT);', 'pinMode(6, OUTPUT);'], `${onOff('analogRead(0) < 1200', 5)}\n${onOff('analogRead(1) < 1500', 6)}`),
+
+  // Your farm. The cube faces the work, so it steps sideways to the next mark.
+  'farm-pegs': 'forward();\nforward();\nbuild();',
+  'farm-floor': `build();\n${STEP_RIGHT}\nbuild();`,
+  'farm-walls': `forward();\nforward();\n${loop(4, 'build();')}`,
+  'farm-roof': `up();\nup();\nbuild();\n${STEP_RIGHT}\nbuild();\nbuild();`,
+  'farm-windows': loop(3, `build();\n${STEP_RIGHT}`),
+  'farm-porch': loop(3, 'forward();\nleft();\nif (workAhead()) {\nbuild();\n}\nright();'),
+  'farm-path': `${FINISH}\nright();\nforward();\nleft();\n${FINISH}`,
+  'farm-fence': `${loop(5, 'build();\nleft();\nforward();\nright();')}\n${FINISH}`,
+  'farm-road': 'while (!wallAhead()) {\nif (workAhead()) {\nbuild();\n} else {\nforward();\n}\n}',
+  'farm-greenhouse': `void finish() {\n${FINISH}\n}\n\nfinish();\nright();\nright();\nfinish();\nleft();\nforward();\nforward();\nfinish();`,
+  'farm-well': 'forward();\nint count = 0;\nwhile (workAhead()) {\nbuild();\ncount++;\n}\nreport(count);',
+  'farm-lights': loop(5, `if (i % 2 == 0) {\nbuild();\n}\n${STEP_RIGHT}`),
+  'farm-barn': loop(3, 'for (int j = 0; j < 3; j++) {\nbuild();\n}\nleft();\nforward();\nright();'),
+  'farm-corn': `int rows[3] = {4, 6, 5};\n${loop(3, 'dig();\nfor (int j = 0; j < rows[i]; j++) {\nplant();\n}\nright();\nforward();\nleft();')}`,
+  'farm-windmill': `forward();\nwhile (workAhead()) {\n${CLIMB}\nbuild();\n}\nright();\n${FINISH}`,
+  'farm-pasture': `void put(int count) {\n${loop('count', 'build();')}\nleft();\nforward();\nright();\n}\n\nput(3);\nput(1);\nput(2);\nput(4);\nput(1);`,
+  'farm-animals': loop(4, `while (workAhead()) {\nswitch (jobAhead()) {\n${[['BUILD', 'build'], ['PLANT', 'plant'], ['ANIMAL', 'letOut']].map(([kind, command]) => `case ${kind}:\n${command}();\nbreak;`).join('\n')}\n}\n}\nleft();\nforward();\nright();`),
+  'farm-garage': loop(5, `while (workAhead()) {\n${CLIMB}\nbuild();\n}\n${STEP_RIGHT}`),
+  'farm-rocket': `forward();\nwhile (workAhead()) {\nif (jobAhead() == DIG) {\ndig();\n} else {\n${CLIMB}\nbuild();\n}\n}`,
+  'farm-launch': 'for (int i = 5; i > 0; i--) {\nreport(i);\n}\nlaunch();',
 };

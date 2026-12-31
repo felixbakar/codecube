@@ -1,12 +1,13 @@
 import { HIGH, inputAt, isInput, LOOP_MS, LOW, partOn, passTime, PIN_MODES, setOutput } from './board.js';
 import { COLORS, colorName } from './colors.js';
+import { finishStep, launchProblem, nextStep, WORK } from './farmwork.js';
 import {
   ahead, beltAt, binAt, blockAt, blocker, boxAt, changeHeight, doorAt, feedNext, heightAt, isInside, isLanded, isOnPad,
   laserAt, MAX_ALTITUDE, MAX_BLOCKS, MAX_DEPTH, moveTo, plannedHeightAt, plantAt, rideFrom, screenAt,
 } from './world.js';
 
 /** Ready-made numbers the player can use in C++, like RED. */
-export const constants = { ...COLORS, HIGH, LOW, ...PIN_MODES };
+export const constants = { ...COLORS, ...WORK, HIGH, LOW, ...PIN_MODES };
 
 const BLOCKED = {
   edge: 'crash! The way is blocked.',
@@ -15,6 +16,7 @@ const BLOCKED = {
   screen: 'crash! There is a screen in the way.',
   bin: 'crash! There is a bin in the way.',
   door: 'crash! The door is closed.',
+  farm: 'crash! The cube can\'t drive through that.',
   block: 'crash! There are blocks in the way.',
   hole: 'crash! The cube almost fell into the hole.',
 };
@@ -22,6 +24,7 @@ const BLOCKED = {
 function drive(world, steps, fail) {
   const next = ahead(world, steps);
   if (next.blocker) fail(BLOCKED[next.blocker], 'crash');
+  if (nextStep(world.farm, next.x, next.y)) fail('there is nothing to drive on yet. Build it first.', 'crash');
   if (laserAt(world, next.x, next.y)) fail('zap! The laser was on.', 'crash');
   // On the ground, belts carry the cube on until something stops it.
   const path = world.altitude === 0 ? rideFrom(world, next.x, next.y) : [{ x: next.x, y: next.y }];
@@ -44,6 +47,24 @@ function groundAhead(world, fail) {
   if (boxAt(world, x, y)) fail('there is a parcel in the way.');
   if (world.pad?.x === x && world.pad?.y === y) fail('the charging pad has to stay where it is.');
   return { x, y, height: heightAt(world, x, y) };
+}
+
+const DOING = {
+  [WORK.BUILD]: { words: 'something to build', call: 'build();', action: 'raise' },
+  [WORK.DIG]: { words: 'something to dig', call: 'dig();', action: 'plow' },
+  [WORK.PLANT]: { words: 'something to plant', call: 'plant();', action: 'grow' },
+  [WORK.ANIMAL]: { words: 'an animal to let out', call: 'letOut();', action: 'letOut' },
+};
+
+/** Does the next piece of work in front of the cube, if it is of this kind. */
+function work(world, kind, fail) {
+  const { x, y } = ahead(world);
+  const step = nextStep(world.farm, x, y);
+  if (!step) fail(world.farm ? 'there is no work left to do in front of the cube.' : 'that only works on the farm.');
+  if (WORK[step.kind] !== kind) fail(`there is ${DOING[WORK[step.kind]].words} in front of the cube, so use ${DOING[WORK[step.kind]].call}`);
+  if (step.height > world.altitude) fail(`the next piece goes ${step.height} blocks up, and the cube is at ${world.altitude}. Fly up first.`);
+  finishStep(world.farm, x, y);
+  return { name: DOING[kind].action, x, y, height: step.height, pieces: step.pieces };
 }
 
 /** Finds the part on a pin and checks that the pin is set up for it. */
@@ -194,8 +215,9 @@ export const commands = {
 
   // --- Building ---------------------------------------------------------------------
   build: {
-    params: [], returns: 'void', group: 'Building', help: 'Puts a block in front of the cube, on top of the ones already there. It also fills holes.',
+    params: [], returns: 'void', group: 'Building', help: 'Builds one piece in the cell in front of the cube. On the farm it is the next thing on the drawing, and everywhere else a block. It also fills holes.',
     run(world, args, fail) {
+      if (world.farm) return work(world, WORK.BUILD, fail);
       const { x, y, height } = groundAhead(world, fail);
       if (height >= MAX_BLOCKS) fail(`the cube can't reach higher than ${MAX_BLOCKS} blocks.`);
       changeHeight(world, x, y, 1);
@@ -205,6 +227,7 @@ export const commands = {
   dig: {
     params: [], returns: 'void', group: 'Building', help: 'Digs away one layer in front of the cube: the top block, or the ground.',
     run(world, args, fail) {
+      if (world.farm) return work(world, WORK.DIG, fail);
       const { x, y, height } = groundAhead(world, fail);
       if (height <= -MAX_DEPTH) fail('there is solid rock down there, so the cube can\'t dig deeper.');
       changeHeight(world, x, y, -1);
@@ -212,8 +235,8 @@ export const commands = {
     },
   },
   heightAhead: {
-    params: [], returns: 'int', group: 'Building', says: 'the height in front', help: 'Answers how many blocks high it is in front of the cube. Flat ground is 0 and a hole is less than 0.',
-    read(world) { const { x, y } = ahead(world); return heightAt(world, x, y); },
+    params: [], returns: 'int', group: 'Building', says: 'the height in front', help: 'Answers how many blocks high it is in front of the cube. Flat ground is 0 and a hole is less than 0. On the farm it is how high up the next piece goes.',
+    read(world) { const { x, y } = ahead(world); return world.farm ? nextStep(world.farm, x, y)?.height ?? 0 : heightAt(world, x, y); },
     show: (value) => ({ name: 'showNumber', value }),
   },
   blueprint: {
@@ -248,6 +271,27 @@ export const commands = {
   landed: {
     params: [], returns: 'bool', group: 'Flying', yes: 'the cube stands on something', no: 'the cube is in the air', help: 'Answers true if the cube stands on the ground or on a roof, and false if it hovers.',
     read: (world) => isLanded(world),
+  },
+
+  // --- The farm ---------------------------------------------------------------------
+  workAhead: {
+    params: [], returns: 'bool', group: 'The farm', yes: 'there is work left to do in front', no: 'there is no work left in front', help: 'Answers true if there is something left to do in the cell in front of the cube.',
+    read(world) { const { x, y } = ahead(world); return nextStep(world.farm, x, y) !== null; },
+  },
+  jobAhead: {
+    params: [], returns: 'int', group: 'The farm', says: 'the kind of work in front', help: 'Answers what kind of work comes next in front of the cube: BUILD, DIG, PLANT, ANIMAL or NOTHING.',
+    read(world) { const { x, y } = ahead(world); return WORK[nextStep(world.farm, x, y)?.kind ?? 'NOTHING']; },
+  },
+  plant: { params: [], returns: 'void', group: 'The farm', help: 'Plants what the drawing shows in front of the cube.', run: (world, args, fail) => work(world, WORK.PLANT, fail) },
+  letOut: { params: [], returns: 'void', group: 'The farm', help: 'Lets an animal out in front of the cube.', run: (world, args, fail) => work(world, WORK.ANIMAL, fail) },
+  launch: {
+    params: [], returns: 'void', group: 'The farm', help: 'Launches the rocket. It waits for a countdown with report() first.',
+    run(world, args, fail) {
+      const problem = launchProblem(world.farm, world.reports);
+      if (problem) fail(problem);
+      world.farm.rocket = 'gone';
+      return 'launch';
+    },
   },
 
   // --- Growing ----------------------------------------------------------------------
@@ -378,6 +422,7 @@ export const commands = {
     params: ['int'], names: ['number'], returns: 'void', group: 'Reporting', help: 'Shows a number on the cube\'s screen and sends it to the office.',
     run(world, [value]) {
       world.reported = Math.trunc(Number(value));
+      world.reports.push(world.reported);
       return { name: 'report', value: world.reported };
     },
   },

@@ -5,6 +5,7 @@ import { Sound } from './app/sound.js';
 import { createStage } from './app/stage.js';
 import { openStorage } from './app/storage.js';
 import { Store } from './app/store.js';
+import { isOpen } from './farm/progress.js';
 import { findLevel } from './levels/index.js';
 import { freeView } from './ui/freeView.js';
 import { helpView } from './ui/helpView.js';
@@ -35,7 +36,7 @@ async function start() {
     '': () => show({ ...mapView(app), isMap: true }),
     level: (id) => {
       const level = findLevel(id);
-      if (level) show(levelView({ ...app, level }));
+      if (level && isOpen(level, store)) show(levelView({ ...app, level }));
       else navigate('');
     },
     free: () => show(freeView(app)),

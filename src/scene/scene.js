@@ -2,12 +2,14 @@ import { inputAt, isInput, MAX_ANALOG } from '../game/board.js';
 import { blueprintMistakes, COLS, heightAt, isLaserOn, ROWS } from '../game/world.js';
 import { createRandom } from '../game/random.js';
 import { CubeActor } from './actor.js';
+import { Farmland } from './farmland.js';
 import { animations, CUBE_SCALE, inFrontOf, parcelSize } from './animations.js';
 import { MOOD, PAINT } from './materials.js';
 import { chain, clamp, mix, scale, smooth, translate, turnY } from './math.js';
 import * as blocks from './models/blocks.js';
 import * as electronics from './models/electronics.js';
 import * as machines from './models/machines.js';
+import { flame, smoke } from './models/marks.js';
 import { addPad } from './models/obstacles.js';
 import { dryPlant, healthyPlant, pot, POT_TOP } from './models/nature.js';
 import { parcel } from './models/parcel.js';
@@ -35,13 +37,14 @@ export class Scene {
     this.onTapCell = null;
     this.props = null;
     this.cube = new CubeActor(view.renderer);
+    this.farmland = new Farmland(view.renderer);
     const mesh = (build) => view.renderer.mesh(build);
     this.stageMeshes = new Map();
     this.partMeshes = new Map(); // parts on the circuit board, one mesh for each way they can look
     this.meshes = {
       parcels: PAINT.map((_, color) => mesh(parcel(color))),
       roofs: new Map([[null, mesh(blocks.roof(null))], ...PAINT.map((_, color) => [color, mesh(blocks.roof(color))])]),
-      pit: mesh(blocks.pit), clod: mesh(blocks.clod), drop: mesh(blocks.drop),
+      pit: mesh(blocks.pit), clod: mesh(blocks.clod), drop: mesh(blocks.drop), smoke: mesh(smoke), flame: mesh(flame),
       frame: [mesh(blocks.frame(false)), mesh(blocks.frame(true))],
       posts: [mesh(blocks.posts(false)), mesh(blocks.posts(true))],
       cross: [mesh(blocks.cross(false)), mesh(blocks.cross(true))],
@@ -61,6 +64,7 @@ export class Scene {
       this.stageMeshes.set(theme, { surroundings: this.view.renderer.mesh(this.stage.surroundings), block: this.view.renderer.mesh(this.stage.block), parcel: this.stage.parcel ? this.view.renderer.mesh(this.stage.parcel) : null });
     }
     this.fixed = this.stageMeshes.get(theme);
+    if (world.farm) this.farmland.show(world.farm);
     if (this.props) this.view.renderer.remove(this.props);
     this.props = this.view.renderer.mesh((shape) => this.#addProps(shape, world));
 
@@ -81,6 +85,7 @@ export class Scene {
       ],
       ...this.#machineState(world),
       belts: 0,
+      farm: { fresh: [], place: null, busy: null, lift: world.farm?.rocket === 'gone' ? 99 : 0 },
       time: world.board?.time ?? 0,
       gaze: () => this.#gaze(),
     });
@@ -93,6 +98,7 @@ export class Scene {
     this.world = world;
     this.machinesBefore = this.pose.doors.map((door) => door.open);
     Object.assign(this.pose, { number: null, badge: false, loose: [], mood: MOOD.calm });
+    Object.assign(this.pose.farm, { fresh: [], busy: null });
     this.#play(animations[name](this.pose, world, data), { running: true, done });
   }
 
@@ -119,7 +125,7 @@ export class Scene {
     const { pose, meshes, fixed } = this;
     const { world } = this;
     const items = [
-      { mesh: fixed.surroundings, matrix: translate(0, 0, 0) },
+      { mesh: fixed.surroundings, matrix: world.farm ? this.farmland.origin : translate(0, 0, 0) },
       { mesh: this.props, matrix: translate(0, 0, 0) },
       ...this.cube.items(pose),
     ];
@@ -139,6 +145,7 @@ export class Scene {
       items.push({ mesh, matrix: chain(translate(thing.x, thing.y, thing.z), scale(thing.scale, thing.scale, thing.scale)) });
     }
     this.#addMachines(items);
+    if (world.farm) items.push(...this.farmland.items(world.farm, pose.farm, this.view.yaw));
     if (world.board) this.#addElectronics(items);
     this.#addBlueprint(items);
     return items;

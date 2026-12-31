@@ -2,6 +2,19 @@
 
 All notable changes to CodeCube. Newest first.
 
+## 0.6.0 (2026-12-31)
+
+### Added
+- Build your farm: a course with 20 parts, on a grid like the other levels. Your code tells the cube what to build, and everything stays when you go on to the next part: the house, a fence, a road, a greenhouse, a barn, a windmill, a pasture with animals, and a rocket.
+- The next piece is shown as a see-through drawing right where it goes. Tags above each cell show how much work is left, and what kind.
+- New commands for the farm: `workAhead()`, `jobAhead()`, `plant()`, `letOut()` and `launch()`. `build()`, `dig()` and `heightAhead()` work there too.
+- Without 3D, the farm is drawn from above from the same models.
+
+### Changed
+- The farm on the start page is now the one you build on the course. Before, it grew by itself with every solved level.
+- Stars from all other levels grow flowers in the meadow.
+- The start page has one button for the next part of the farm, and one for the next level.
+
 ## 0.5.1 (2026-12-31)
 
 ### Fixed

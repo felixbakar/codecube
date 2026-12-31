@@ -1,5 +1,6 @@
 import { createBoard, describeBoard } from './board.js';
 import { COLORS } from './colors.js';
+import { createFarm, isInTheWay, stepsLeft } from './farmwork.js';
 import { createRandom } from './random.js';
 
 export const COLS = 6;
@@ -56,6 +57,7 @@ const point = ([x, y]) => ({ x, y });
  *   feed:  [x, y, [[color, weight], …]]  where parcels arrive one at a time. The next one comes
  *                                    when the cell is empty
  *   board: { duration, parts, goal }  a circuit board, see board.js
+ *   farm:  { area, standing, jobs, … }  a part of the farm with work to do, see farmwork.js
  * `layout` can also be a function (random) => layout for levels that change.
  */
 export function createWorld(layout, random = createRandom()) {
@@ -91,8 +93,10 @@ export function createWorld(layout, random = createRandom()) {
     belts: list('belts', ([, , direction]) => ({ dir: direction })),
     feed: plan.feed ? { ...point(plan.feed), queue: plan.feed[2].map(([color, weight = WEIGHT]) => ({ color, weight })) } : null,
     board: plan.board ? createBoard(plan.board) : null,
+    farm: plan.farm ? createFarm(plan.farm) : null,
     expectedReport: plan.report ?? null,
     reported: null,
+    reports: [], // everything that was reported, in order
   };
   world.before = structuredClone(world.blocks); // to notice blocks in the wrong place
   world.altitude = Math.max(heightAt(world, x, y), 0);
@@ -125,11 +129,12 @@ const isFeedLane = ({ feed }, x, y) => Boolean(feed) && x === feed.x && y < feed
 export const isLaserOn = (world, laser) => !(laser.x === world.x && laser.y === world.y) && (world.time + laser.phase) % (laser.on + laser.off) < laser.on;
 export const laserAt = (world, x, y) => { const laser = at(world.lasers, x, y); return Boolean(laser) && isLaserOn(world, laser); };
 
-/** What stops the cube from entering a cell: 'edge', 'wall', 'plant', 'screen', 'bin', 'door', 'block', 'hole' or null. */
+/** What stops the cube from entering a cell: 'edge', 'wall', 'plant', 'screen', 'bin', 'door', 'farm', 'block', 'hole' or null. */
 export function blocker(world, x, y) {
   if (!isInside(x, y)) return 'edge';
   if (at(world.walls, x, y) || isFeedLane(world, x, y)) return 'wall';
   if (world.board && (y === 0 || world.board.parts.some((part) => part.at[0] === x && part.at[1] === y))) return 'wall';
+  if (isInTheWay(world.farm, x, y)) return 'farm';
   if (plantAt(world, x, y)) return 'plant';
   if (screenAt(world, x, y)) return 'screen';
   if (binAt(world, x, y)) return 'bin';
@@ -212,6 +217,7 @@ export function describeWorld(world) {
   if (world.altitude) parts.push(`Height: ${world.altitude}.`);
   if (left) parts.push(`Parcels left: ${left}.`);
   if (world.board) parts.push(describeBoard(world.board));
+  if (world.farm) parts.push(`Work left: ${stepsLeft(world.farm)}.`);
   if (world.order) parts.push(`Weights: ${[...world.boxes].sort((a, b) => a.x - b.x).map((b) => b.weight).join(', ')}.`);
   if (world.doors.length) parts.push(`Closed doors: ${world.doors.filter((d) => !d.open).length}.`);
   if (world.screens.length) parts.push(`Screens: ${world.screens.map((s) => s.value).join(', ')}.`);

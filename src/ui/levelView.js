@@ -40,7 +40,7 @@ export function levelView({ level, stage, store, sound }) {
     const after = farmProgress(store);
     bench.say('');
     bench.closeHelp();
-    bench.after.replaceChildren(resultCard(level, verdict, run.facts, total, farmNews(before, after)));
+    bench.after.replaceChildren(resultCard(level, verdict, run.facts, total, farmNews(level, before, after)));
     bench.react('cheer');
   }
 
@@ -88,8 +88,8 @@ function learnCard(level, store) {
 }
 
 /** What this run did for the farm, as a sentence. */
-function farmNews(before, after) {
-  if (after.built > before.built) return `New on your farm: ${before.next.name}.`;
+function farmNews(level, before, after) {
+  if (after.built > before.built) return `${level.builds.length === 1 ? 'One new piece' : `${level.builds.length} new pieces`} on your farm. ${after.next ? '' : 'It is complete!'}`.trim();
   if (after.flowers > before.flowers) return `${after.flowers - before.flowers === 1 ? 'A new flower' : 'New flowers'} in the meadow around your farm.`;
   return null;
 }
@@ -106,5 +106,5 @@ function resultCard(level, { message, stars }, facts, total, news) {
       row('hand', stars.hand ? 'Typed by hand' : 'Type it by hand: start over and skip the command buttons, hints and answers')),
     next
       ? el('a.button.go', { href: `#/level/${next.id}` }, `Next: ${next.title}`)
-      : el('a.button.go', { href: '#/free' }, 'Build your own floor'));
+      : el('a.button.go', { href: level.isCourse ? '#/' : '#/free' }, level.isCourse ? 'Look at your farm' : 'Build your own floor'));
 }

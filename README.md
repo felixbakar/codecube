@@ -1,7 +1,7 @@
 # CodeCube
 
 A game that teaches C++. You write code, and the cube drives, digs, builds, flies, waters plants, opens vaults, sorts parcels and programs an ESP32 in 3D.
-Every level you solve builds a new part of your own farm.
+On the farm course, everything your code builds stays, from the first pegs in the ground to a rocket behind the barn.
 
 **Play: https://felixbakar.github.io/codecube/**
 
@@ -14,8 +14,8 @@ No framework, no bundler and no dependencies. The browser loads the modules in `
 | `src/cpp/` | Reads and runs C++: lexer → parser → analyzer → interpreter | Nothing else |
 | `src/game/` | The world, the cube's commands, rules and stars | `cpp` |
 | `src/levels/` | Chapters and levels, plain data | Nothing else |
-| `src/scene/` | The 3D view of a level. `view.js` owns the canvas, `scene.js` shows a world, `stages/` are the places, `models/` the things. `flatScene.js` is the 2D backup for browsers without WebGL | `game` (cell sizes and random numbers) |
-| `src/farm/` | The farm on the start page: its parts, how it is shown and how far the player has come | `scene`, `levels` |
+| `src/scene/` | The 3D view of a level. `view.js` owns the canvas, `scene.js` shows a world, `stages/` are the places, `models/` the things. `flatScene.js` is the 2D backup for browsers without WebGL | `game` (cell sizes and random numbers), and the pieces in `farm` |
+| `src/farm/` | The player's farm: what every piece looks like (`parts.js`), which part of it a level shows (`areas.js`), how far it has come (`progress.js`), and the start page's picture | `scene`, `levels` |
 | `src/ui/` | The screens: map, level, free floor, help, settings | All of the above |
 | `src/app/` | Storage, sound, routing, offline | Nothing else |
 | `styles/` | One file per area. Colors and fonts are in `tokens.css` | |
@@ -31,7 +31,9 @@ No framework, no bundler and no dependencies. The browser loads the modules in `
 | Add a part to the circuit board | Behavior in `src/game/board.js`, model in `src/scene/models/electronics.js`, and draw it in `#addElectronics` in `src/scene/scene.js` |
 | Add an animation | Add a function in `src/scene/animations.js` and return its name from the command. `flatScene.js` needs nothing, it draws the world again after each step |
 | Add a stage | Copy a file in `src/scene/stages/`, list it in `stages/index.js` and pick it with `theme` in a chapter |
-| Add a part to the farm | Add it at the end of the list in `src/farm/parts.js`. There must be at least one part per level |
+| Add a piece to the farm | Draw it in `src/farm/parts.js`, and let a level in `src/levels/farm.js` build it. The tests check that every piece is built once |
+| Add a part to the farm course | Add it to the plan in `src/levels/farm.js` and a solution in `src/levels/solutions.js`. Everything built in earlier parts is there from the start |
+| Add a kind of work on the farm | `WORK` in `src/game/farmwork.js`, a command in `src/game/commands.js`, and a color and a tag in `src/scene/models/marks.js` |
 | Add a 3D model | Create a file in `src/scene/models/`. Use it in a stage, a part of the farm, or as a mesh in `src/scene/scene.js` |
 | Change how code is explained | Edit `src/cpp/explain.js`. Words for a sensor are next to it in `src/game/commands.js` |
 | Change the help on a level | `hints` in the level, the answer in `src/levels/solutions.js`, and the panel itself in `src/ui/helpPanel.js` |

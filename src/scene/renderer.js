@@ -6,7 +6,7 @@ import { SURFACE } from './materials.js';
 const ATTRIBUTES = [['aPosition', 3, 0], ['aNormal', 3, 12], ['aColor', 3, 24], ['aMaterial', 1, 36]];
 const UNIFORMS = [
   'uCamera', 'uModel', 'uLight', 'uShadow', 'uEye', 'uFace', 'uBeacon', 'uCube', 'uAltitude', 'uFloorAlpha', 'uFloorKind', 'uMirror',
-  'uFloorDark', 'uFloorLight', 'uSun', 'uSky', 'uGround', 'uFog', 'uHoles', 'uHoleCount',
+  'uFloorDark', 'uFloorLight', 'uSun', 'uSky', 'uGround', 'uGhost', 'uFog', 'uHoles', 'uHoleCount',
 ];
 const STRIDE = 40;
 const SHADOW_SIZE = 1536;
@@ -30,7 +30,10 @@ const LIGHT_MATRIX = multiply(
 
 /**
  * Thin WebGL layer: turns shapes into meshes and draws a list of
- * { mesh, matrix, noShadow } with sun, shadows and a floor.
+ * { mesh, matrix } with sun, shadows and a floor. An item can also have
+ *   noShadow  true for things that shine
+ *   ghost     [r, g, b] to draw it half see-through in one color
+ *   onTop     true to never be hidden behind anything
  */
 export class Renderer {
   constructor(canvas) {
@@ -111,6 +114,7 @@ export class Renderer {
     gl.uniform4fv(u.uFog, [...sky, look.setting.fog ?? 0]);
     gl.uniform3fv(u.uHoles, Array.from({ length: MAX_HOLES }, (_, i) => holes[i] ?? [0, 0, 0]).flat());
     gl.uniform1f(u.uHoleCount, holes.length);
+    gl.uniform4fv(u.uGhost, [0, 0, 0, 0]);
     if (mirrored) {
       const mirror = scale(1, -1, 1);
       gl.uniform1f(u.uMirror, 1);
@@ -121,7 +125,16 @@ export class Renderer {
     gl.enable(gl.BLEND);
     this.#draw(this.surfaces, this.floor, translate(0, 0, 0));
     gl.disable(gl.BLEND);
-    for (const item of items) this.#draw(this.surfaces, item.mesh, item.matrix);
+    for (const item of items) if (!item.ghost && !item.onTop) this.#draw(this.surfaces, item.mesh, item.matrix);
+    for (const item of items) {
+      if (!item.ghost) continue;
+      gl.uniform4fv(u.uGhost, [...item.ghost, 1]);
+      this.#draw(this.surfaces, item.mesh, item.matrix);
+    }
+    gl.uniform4fv(u.uGhost, [0, 0, 0, 0]);
+    gl.depthRange(0, 0.02);
+    for (const item of items) if (item.onTop) this.#draw(this.surfaces, item.mesh, item.matrix);
+    gl.depthRange(0, 1);
   }
 
   #setUp() {
