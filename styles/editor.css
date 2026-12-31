@@ -6,7 +6,9 @@
 .gutter { flex: none; width: 38px; padding: 8px 0; border-right: 1px solid var(--line); text-align: center; font: 13px/var(--code-line) var(--code); color: var(--ink-soft); }
 .gutter span { display: block; }
 .gutter .current { background: var(--steel); color: #fff; font-weight: 600; }
-.code-area { position: relative; flex: 1; min-width: 0; }
+.code-area { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.colors { position: absolute; inset: 0; overflow: visible; padding: 8px 10px; background: none; border-radius: 0; color: var(--ink); white-space: pre; font: 16px/var(--code-line) var(--code); pointer-events: none; }
+/* The text itself is invisible. What shows is the colored copy behind it, so both need the same font and padding. */
 .code {
   position: relative;
   display: block;
@@ -15,6 +17,9 @@
   margin: 0;
   padding: 8px 10px;
   background: transparent;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  caret-color: var(--ink);
   border: 0;
   border-radius: 0;
   outline: 0;
@@ -27,3 +32,13 @@
 .line-bar { position: absolute; left: 0; right: 0; top: calc(8px + var(--line) * var(--code-line)); height: var(--code-line); }
 .line-bar.running { background: var(--running); }
 .line-bar.error { background: var(--bad-surface); }
+
+/* Colors for code, wherever it is shown. */
+.tok-keyword { color: var(--code-keyword); }
+.tok-type { color: var(--code-type); }
+.tok-command { color: var(--code-command); }
+.tok-own { color: var(--code-own); }
+.tok-number { color: var(--code-number); }
+.tok-constant { color: var(--code-constant); }
+.tok-comment { color: var(--code-comment); }
+.tok-symbol { color: var(--code-symbol); }

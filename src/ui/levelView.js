@@ -3,6 +3,8 @@ import { farmProgress } from '../farm/progress.js';
 import { judge, NEEDS } from '../game/rules.js';
 import { createWorld } from '../game/world.js';
 import { levelAfter } from '../levels/index.js';
+import { solutions } from '../levels/solutions.js';
+import { codeBox } from './highlight.js';
 import { Workbench } from './workbench.js';
 
 /** One level: the task, the workbench and the stars. */
@@ -11,7 +13,8 @@ export function levelView({ level, stage, store, sound }) {
     stage, store, sound,
     theme: level.theme,
     buttons: level.buttons,
-    hints: level.hints,
+    level,
+    solution: solutions[level.id],
     makeWorld: () => createWorld(level.layout),
     onChange: (draft) => store.saveDraft(level.id, draft),
     onFinish: finish,
@@ -36,6 +39,7 @@ export function levelView({ level, stage, store, sound }) {
     const total = store.addStars(level.id, verdict.stars);
     const after = farmProgress(store);
     bench.say('');
+    bench.closeHelp();
     bench.after.replaceChildren(resultCard(level, verdict, run.facts, total, farmNews(before, after)));
     bench.react('cheer');
   }
@@ -80,7 +84,7 @@ function learnCard(level, store) {
   return el('details.learn', { open: !store.stars(level.id).clear },
     el('summary', {}, title),
     el('p', {}, text),
-    code ? el('pre', {}, code) : null);
+    code ? codeBox(code) : null);
 }
 
 /** What this run did for the farm, as a sentence. */
@@ -99,7 +103,7 @@ function resultCard(level, { message, stars }, facts, total, news) {
     el('ul.goals', {},
       row('clear', 'Solved'),
       row('short', stars.short ? `Short code: ${facts.statements} lines` : `Short code: you used ${facts.statements} lines, the goal is ${level.target}`),
-      row('hand', stars.hand ? 'Typed by hand' : 'Type it by hand: start over and skip the command buttons and hints')),
+      row('hand', stars.hand ? 'Typed by hand' : 'Type it by hand: start over and skip the command buttons, hints and answers')),
     next
       ? el('a.button.go', { href: `#/level/${next.id}` }, `Next: ${next.title}`)
       : el('a.button.go', { href: '#/free' }, 'Build your own floor'));

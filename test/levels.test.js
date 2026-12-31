@@ -6,7 +6,7 @@ import { commands, constants } from '../src/game/commands.js';
 import { createRandom } from '../src/game/random.js';
 import { createWorld, isInside } from '../src/game/world.js';
 import { judge, runInstantly, NEEDS } from '../src/game/rules.js';
-import { solutions } from './solutions.js';
+import { solutions } from '../src/levels/solutions.js';
 
 function play(level, code, seed = 99) {
   const program = compile(code, commands, constants);
@@ -44,7 +44,7 @@ for (const level of levels) {
       if (!world.blocks.length) for (const b of world.boxes) assert.ok(!cells.includes(`${b.x},${b.y}`), 'a parcel inside an obstacle');
     }
 
-    assert.ok(solutions[level.id], 'needs a solution in test/solutions.js');
+    assert.ok(solutions[level.id], 'needs a solution in src/levels/solutions.js');
     const result = play(level, solutions[level.id]);
     assert.ok(result.cleared, result.message);
     assert.ok(result.stars.short, `the solution uses ${measure(compile(solutions[level.id], commands, constants)).statements} statements, target is ${level.target}`);

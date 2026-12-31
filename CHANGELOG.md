@@ -2,6 +2,18 @@
 
 All notable changes to CodeCube. Newest first.
 
+## 0.5.0 (2026-12-31)
+
+### Added
+- Help on every level, with a button next to the code and one in every error message. Open as much as you need: hints, the commands and patterns that fit the level, or the whole answer.
+- The answer is explained line by line in plain words. The cube can play it in the picture while the running line is marked, and it can be put in the editor with one tap.
+- Explain the code I have: the same explanation for your own code, on any level.
+- Colors in the code: keywords, commands, numbers and constants each have their own.
+
+### Changed
+- When a program never ends, the message says which condition is the reason and what the cube was doing, for example "The cube goes round and round in the same 4 cells."
+- Level 12 has buttons for all the commands it needs.
+
 ## 0.4.0 (2026-12-31)
 
 ### Added

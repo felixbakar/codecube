@@ -82,7 +82,8 @@ const parcelToScan = (world) => boxAt(world, world.x, world.y) ?? world.carried.
  *        animation to play, or { name, …data }.
  *   2. If it returns a new animation name, add it in src/scene/animations.js.
  *   3. Describe it in `help` and pick a `group`. `names` are the names of the values in the help.
- *      The help screen reads them from here.
+ *      The help screen reads them from here. Sensors also have words for the explanations: `yes` and
+ *      `no`, or `says` when the answer is a number. See src/cpp/explain.js.
  */
 export const commands = {
   // --- Moving ---------------------------------------------------------------------
@@ -91,11 +92,11 @@ export const commands = {
   left: { params: [], returns: 'void', group: 'Moving', help: 'Turns a quarter turn to the left on the spot.', run: (world) => turn(world, -1) },
   right: { params: [], returns: 'void', group: 'Moving', help: 'Turns a quarter turn to the right on the spot.', run: (world) => turn(world, 1) },
   wallAhead: {
-    params: [], returns: 'bool', group: 'Moving', help: 'Answers true if the way ahead is blocked, otherwise false. A closed door counts, a laser does not.',
+    params: [], returns: 'bool', group: 'Moving', yes: 'the way ahead is blocked', no: 'the way ahead is clear', help: 'Answers true if the way ahead is blocked, otherwise false. A closed door counts, a laser does not.',
     read: (world) => ahead(world).blocker !== null,
   },
   onPad: {
-    params: [], returns: 'bool', group: 'Moving', help: 'Answers true if the cube is on the charging pad, otherwise false.',
+    params: [], returns: 'bool', group: 'Moving', yes: 'the cube is on the charging pad', no: "the cube isn't on the charging pad yet", help: 'Answers true if the cube is on the charging pad, otherwise false.',
     read: (world) => isOnPad(world),
   },
 
@@ -135,11 +136,11 @@ export const commands = {
     },
   },
   boxHere: {
-    params: [], returns: 'bool', group: 'Parcels', help: 'Answers true if there is a parcel in the cube\'s cell, otherwise false.',
+    params: [], returns: 'bool', group: 'Parcels', yes: "there is a parcel in the cube's cell", no: "there is no parcel in the cube's cell", help: 'Answers true if there is a parcel in the cube\'s cell, otherwise false.',
     read: (world) => Boolean(boxAt(world, world.x, world.y)),
   },
   scan: {
-    params: [], returns: 'int', group: 'Parcels',
+    params: [], returns: 'int', group: 'Parcels', says: 'the color of the parcel',
     help: 'Reads the color of the parcel in the cube\'s cell, or of the top one it carries. Answers BROWN, RED, GREEN or BLUE.',
     read(world, fail) {
       const parcel = parcelToScan(world);
@@ -149,17 +150,17 @@ export const commands = {
     show: (color) => ({ name: 'showColor', color }),
   },
   colorAhead: {
-    params: [], returns: 'int', group: 'Parcels', help: 'Reads the color of the parcel, bin or roof in front of the cube. Answers BROWN if it has no color.',
+    params: [], returns: 'int', group: 'Parcels', says: 'the color in front', help: 'Reads the color of the parcel, bin or roof in front of the cube. Answers BROWN if it has no color.',
     read(world) { const { x, y } = ahead(world); return boxAt(world, x, y)?.color ?? binAt(world, x, y)?.colors?.[0] ?? blockAt(world, x, y)?.color ?? COLORS.BROWN; },
     show: (color) => ({ name: 'showColor', color }),
   },
   carrying: {
-    params: [], returns: 'int', group: 'Parcels', help: 'Answers how many parcels the cube carries.',
+    params: [], returns: 'int', group: 'Parcels', says: 'the number of parcels on the cube', help: 'Answers how many parcels the cube carries.',
     read: (world) => world.carried.length,
   },
 
   weigh: {
-    params: [], returns: 'int', group: 'Parcels', help: 'Weighs the parcel in the cube\'s cell, or the top one it carries. Works from the air too.',
+    params: [], returns: 'int', group: 'Parcels', says: 'the weight of the parcel here', help: 'Weighs the parcel in the cube\'s cell, or the top one it carries. Works from the air too.',
     read(world, fail) {
       const parcel = parcelToScan(world);
       if (!parcel) fail('there is no parcel here to weigh.');
@@ -168,7 +169,7 @@ export const commands = {
     show: (value) => ({ name: 'showNumber', value }),
   },
   weighAhead: {
-    params: [], returns: 'int', group: 'Parcels', help: 'Weighs the parcel in the cell in front of the cube.',
+    params: [], returns: 'int', group: 'Parcels', says: 'the weight of the parcel in front', help: 'Weighs the parcel in the cell in front of the cube.',
     read(world, fail) {
       const { x, y } = ahead(world);
       const parcel = boxAt(world, x, y);
@@ -211,12 +212,12 @@ export const commands = {
     },
   },
   heightAhead: {
-    params: [], returns: 'int', group: 'Building', help: 'Answers how many blocks high it is in front of the cube. Flat ground is 0 and a hole is less than 0.',
+    params: [], returns: 'int', group: 'Building', says: 'the height in front', help: 'Answers how many blocks high it is in front of the cube. Flat ground is 0 and a hole is less than 0.',
     read(world) { const { x, y } = ahead(world); return heightAt(world, x, y); },
     show: (value) => ({ name: 'showNumber', value }),
   },
   blueprint: {
-    params: [], returns: 'int', group: 'Building', help: 'Answers how high the blueprint wants the cell in front of the cube to be.',
+    params: [], returns: 'int', group: 'Building', says: 'the height on the blueprint', help: 'Answers how high the blueprint wants the cell in front of the cube to be.',
     read(world) { const { x, y } = ahead(world); return plannedHeightAt(world, x, y); },
     show: (value) => ({ name: 'showNumber', value }),
   },
@@ -241,17 +242,17 @@ export const commands = {
     },
   },
   height: {
-    params: [], returns: 'int', group: 'Flying', help: 'Answers how high up the cube is. On the ground it is 0.',
+    params: [], returns: 'int', group: 'Flying', says: "the cube's own height", help: 'Answers how high up the cube is. On the ground it is 0.',
     read: (world) => world.altitude,
   },
   landed: {
-    params: [], returns: 'bool', group: 'Flying', help: 'Answers true if the cube stands on the ground or on a roof, and false if it hovers.',
+    params: [], returns: 'bool', group: 'Flying', yes: 'the cube stands on something', no: 'the cube is in the air', help: 'Answers true if the cube stands on the ground or on a roof, and false if it hovers.',
     read: (world) => isLanded(world),
   },
 
   // --- Growing ----------------------------------------------------------------------
   readSoil: {
-    params: [], returns: 'int', group: 'Growing', help: 'Measures how moist the soil is in the pot in front of the cube, from 0 to 100.',
+    params: [], returns: 'int', group: 'Growing', says: 'the moisture of the soil', help: 'Measures how moist the soil is in the pot in front of the cube, from 0 to 100.',
     read(world, fail) {
       const { x, y } = ahead(world);
       const plant = plantAt(world, x, y);
@@ -283,11 +284,11 @@ export const commands = {
     run: () => 'wait',
   },
   laserAhead: {
-    params: [], returns: 'bool', group: 'Security', help: 'Answers true if there is a laser in front of the cube and it is on right now.',
+    params: [], returns: 'bool', group: 'Security', yes: 'the laser in front is on', no: 'the laser in front is off', help: 'Answers true if there is a laser in front of the cube and it is on right now.',
     read(world) { const { x, y } = ahead(world); return laserAt(world, x, y); },
   },
   readScreen: {
-    params: [], returns: 'int', group: 'Security', help: 'Reads the number on the screen in front of the cube.',
+    params: [], returns: 'int', group: 'Security', says: 'the number on the screen', help: 'Reads the number on the screen in front of the cube.',
     read(world, fail) {
       const { x, y } = ahead(world);
       const screen = screenAt(world, x, y);
@@ -336,7 +337,7 @@ export const commands = {
     },
   },
   digitalRead: {
-    params: ['int'], names: ['pin'], returns: 'int', group: 'Circuit board', help: 'Reads a button. With INPUT_PULLUP the answer is HIGH until the button is pressed, and then LOW.',
+    params: ['int'], names: ['pin'], returns: 'int', group: 'Circuit board', says: 'what the button pin reads', help: 'Reads a button. With INPUT_PULLUP the answer is HIGH until the button is pressed, and then LOW.',
     read(world, fail, [pin]) {
       const part = connected(world, pin, true, fail);
       if (part.kind !== 'button') fail(`pin ${pin} has a sensor with many values. Read it with analogRead(${pin}).`);
@@ -347,7 +348,7 @@ export const commands = {
     },
   },
   analogRead: {
-    params: ['int'], names: ['pin'], returns: 'int', group: 'Circuit board', help: 'Reads a sensor, from 0 to 4095.',
+    params: ['int'], names: ['pin'], returns: 'int', group: 'Circuit board', says: 'what the sensor reads', help: 'Reads a sensor, from 0 to 4095.',
     read(world, fail, [pin]) {
       const part = connected(world, pin, true, fail);
       if (part.kind === 'button') fail(`pin ${pin} has a button, which is only on or off. Read it with digitalRead(${pin}).`);
@@ -365,7 +366,7 @@ export const commands = {
     },
   },
   millis: {
-    params: [], returns: 'int', group: 'Circuit board', help: 'Answers how many milliseconds have passed since the board started.',
+    params: [], returns: 'int', group: 'Circuit board', says: 'the milliseconds since the start', help: 'Answers how many milliseconds have passed since the board started.',
     read(world, fail) {
       if (!world.board) fail('there is no circuit board on this level.');
       return world.board.time;

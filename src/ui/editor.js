@@ -1,4 +1,5 @@
 import { el } from '../app/dom.js';
+import { highlight } from './highlight.js';
 
 const INDENT = '  ';
 const SYMBOLS = [';', '()', '{ }', '=', '<', '>', '+', '!', '%', '[]', ':', '&&', '||'];
@@ -9,7 +10,8 @@ const indentOf = (line) => line.match(/^ */)[0];
 const indentAfter = (line) => indentOf(line) + (OPENS_BLOCK.test(line) || IS_CASE.test(line) ? INDENT : '');
 
 /**
- * Code editor made for phones: a plain textarea with line numbers, a row of
+ * Code editor made for phones: a plain textarea with line numbers, a colored
+ * copy of the text right behind it (a textarea can't have colors), a row of
  * symbols that are hard to reach on a phone keyboard, and buttons that insert
  * whole commands under the selected line.
  */
@@ -21,6 +23,7 @@ export class Editor {
 
     this.gutter = el('div.gutter', { 'aria-hidden': 'true', onclick: (event) => this.#pickLine(event) });
     this.bar = el('div.line-bar', { hidden: true });
+    this.colors = el('pre.colors', { 'aria-hidden': 'true' });
     this.input = el('textarea.code', {
       'aria-label': 'Your C++ code', 'aria-describedby': describedBy, wrap: 'off',
       autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false',
@@ -29,11 +32,12 @@ export class Editor {
       onclick: () => this.#follow(), onkeyup: () => this.#follow(),
       onfocus: () => { document.body.classList.add('typing'); this.#follow(); },
       onblur: () => document.body.classList.remove('typing'),
+      onscroll: () => this.#followScroll(),
     });
     this.symbols = el('div.symbols', { role: 'group', 'aria-label': 'Symbols' }, SYMBOLS.map((symbol) => el('button', {
       type: 'button', onmousedown: keepFocus, onclick: () => this.#typeSymbol(symbol),
     }, symbol)));
-    this.element = el('div.editor', {}, this.symbols, el('div.editor-body', {}, this.gutter, el('div.code-area', {}, this.bar, this.input)));
+    this.element = el('div.editor', {}, this.symbols, el('div.editor-body', {}, this.gutter, el('div.code-area', {}, this.bar, this.colors, this.input)));
   }
 
   get value() { return this.input.value; }
@@ -72,6 +76,9 @@ export class Editor {
     lines.splice(at, blank ? 1 : 0, ...added);
     this.#write(lines, at + (added.length > 1 ? 1 : 0));
   }
+
+  /** Replaces all code, in a way that can be undone. */
+  replace(code) { this.#write(code.split('\n'), 0); }
 
   move(by) {
     this.line = Math.max(0, Math.min(this.#lines().length - 1, this.line + by));
@@ -136,7 +143,12 @@ export class Editor {
     this.line = Math.min(this.line, count - 1);
     this.gutter.replaceChildren(...Array.from({ length: count }, (_, i) => el(i === this.line ? 'span.current' : 'span', {}, String(i + 1))));
     this.input.style.setProperty('--lines', Math.max(count, 4));
+    this.colors.replaceChildren(...highlight(this.input.value));
+    this.#followScroll();
   }
+
+  /** Long lines scroll sideways in the textarea, so the colors have to follow. */
+  #followScroll() { this.colors.style.transform = `translateX(${-this.input.scrollLeft}px)`; }
 
   /** The selected line follows the text cursor. */
   #follow() {

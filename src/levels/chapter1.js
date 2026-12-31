@@ -142,10 +142,10 @@ export default {
     {
       id: 'find-pad',
       title: 'Find the way home',
-      task: 'The rack moves around. Drive until the cube is on the charging pad.',
+      task: 'The rack moves around. Drive until the cube is on the charging pad. Turn left when something is in the way.',
       learn: { title: 'onPad', text: 'onPad() answers true when the cube is on the charging pad. That makes it a good condition for a loop that should end there.', code: 'while (!onPad()) {\n}' },
       layout: (random) => { const x = random.int(2, 5); return { start: [0, 3], racks: [[x, 3]], pad: [x - 1, 0] }; },
-      buttons: ['while (!onPad()) {'],
+      buttons: ['while (!onPad()) {', 'if (wallAhead()) {', '} else {', LEFT, FORWARD],
       needs: ['while'],
       hints: ['Same idea as the last level, but now you don\'t know the number of rounds.', 'while (!onPad()) { and inside it an if (wallAhead()) with left(); and an else with forward();'],
       target: 4,

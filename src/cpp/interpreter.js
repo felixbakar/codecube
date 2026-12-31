@@ -1,4 +1,5 @@
 import { CodeError } from './errors.js';
+import { whyEndless } from './explain.js';
 import { msg } from './messages.js';
 
 const MAX_TICKS = 6000;
@@ -33,7 +34,13 @@ export function* execute(program, world, commands, constants = {}, { everyLoop =
   let ticks = 0;
   let depth = 0;
 
-  const tick = (line) => { if (++ticks > MAX_TICKS) throw new CodeError(line, msg.endless(), 'endless'); };
+  const running = []; // the loops the program is inside right now, innermost last
+  const tick = (line) => {
+    if (++ticks <= MAX_TICKS) return;
+    // The outermost loop that is still running is the one that never ends.
+    const loop = running[0];
+    throw new CodeError(loop?.line ?? line, msg.endless(loop && whyEndless(loop.test)), 'endless');
+  };
   const find = (name) => {
     for (let i = scopes.length - 1; i >= 0; i--) if (scopes[i].has(name)) return scopes[i].get(name);
     return null;
@@ -201,24 +208,28 @@ export function* execute(program, world, commands, constants = {}, { everyLoop =
         return signal === BREAK ? null : signal;
       }
       case 'While':
+        running.push(node);
         while (yield* evaluate(node.test)) {
           tick(node.line);
           yield event(node.line);
           const signal = yield* loopBody(node);
           if (signal === BREAK) break;
-          if (signal) return signal;
+          if (signal) { running.pop(); return signal; }
         }
+        running.pop();
         return null;
       case 'For':
         return yield* scoped(function* () {
           if (node.init) yield* statement(node.init);
+          running.push(node);
           while (!node.test || (yield* evaluate(node.test))) {
             tick(node.line);
             const signal = yield* loopBody(node);
             if (signal === BREAK) break;
-            if (signal) return signal;
+            if (signal) { running.pop(); return signal; }
             if (node.update) yield* statement(node.update);
           }
+          running.pop();
           return null;
         });
       case 'Break': return BREAK;

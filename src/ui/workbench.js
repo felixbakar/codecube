@@ -5,8 +5,11 @@ import { Runner } from '../game/runner.js';
 import { statusOf } from '../game/status.js';
 import { cloneWorld, describeWorld } from '../game/world.js';
 import { Editor, keepFocus } from './editor.js';
+import { helpPanel } from './helpPanel.js';
+import { highlight } from './highlight.js';
 
 const SPEEDS = [1, 2, 4];
+const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The part a level and the free floor have in common: the 3D view, the editor
@@ -15,15 +18,17 @@ const SPEEDS = [1, 2, 4];
  *   makeWorld()                      a fresh world for each run
  *   onFinish({ program, facts, world, usedHelp })  the program ran to the end
  *   onChange({ code, help })         the code was edited
+ *   level, solution                  optional, turn on the help button
  */
 export class Workbench {
-  constructor({ stage, store, sound, theme, buttons = [], hints = [], makeWorld, onFinish, onChange }) {
-    Object.assign(this, { stage, store, sound, theme, hints, makeWorld, onFinish, onChange });
+  constructor({ stage, store, sound, theme, buttons = [], level = null, solution = null, makeWorld, onFinish, onChange }) {
+    Object.assign(this, { stage, store, sound, theme, level, solution, makeWorld, onFinish, onChange });
     this.runner = null;
     this.usedHelp = false;
-    this.hintsShown = 0;
 
-    this.message = el('div.message', { id: 'message', 'aria-live': 'polite', 'aria-atomic': 'true' });
+    this.messageText = el('span');
+    this.message = el('div.message', { id: 'message', 'aria-live': 'polite', 'aria-atomic': 'true' }, this.messageText);
+    this.help = el('div.help-slot');
     this.after = el('div.after'); // room for the result of a level
     this.status = el('span.facts');
     this.variables = el('span.variables');
@@ -49,17 +54,17 @@ export class Workbench {
         this.stageSlot,
         el('div.readout', {}, this.status, this.variables)),
       el('div.code-column', {},
-        this.message, this.after,
+        this.message, this.after, this.help,
         this.editor.element,
         buttons.length ? el('div.command-buttons', { role: 'group', 'aria-label': 'Commands' }, buttons.map((text) => el('button.command', {
           type: 'button', onmousedown: keepFocus, onclick: () => this.#insert(text),
-        }, text))) : null,
+        }, highlight(text)))) : null,
         el('div.tools', {},
           tool('up', 'Line up', () => this.editor.move(-1)),
           tool('down', 'Line down', () => this.editor.move(1)),
           tool('erase', 'Delete line', () => this.editor.removeLine()),
           tool('undo', 'Undo', () => this.editor.undo()),
-          hints.length ? tool('bulb', 'Hint', () => this.#hint()) : null,
+          solution ? el('button.button.help-button', { type: 'button', onclick: () => this.openHelp() }, icon('bulb'), 'Help') : null,
           tool('reset', 'Start over', () => this.onReset?.())),
         el('div.controls', {}, this.stepButton, this.runButton, this.speedButton)),
     );
@@ -74,7 +79,6 @@ export class Workbench {
 
   setCode(code, help = false) {
     this.usedHelp = help;
-    this.hintsShown = 0;
     this.editor.load(code);
   }
 
@@ -86,9 +90,78 @@ export class Workbench {
   }
 
   say(text, tone = 'plain') {
-    this.message.textContent = text;
+    this.messageText.textContent = text;
     this.message.dataset.tone = tone;
     this.message.hidden = !text;
+    // Whenever something went wrong, help is one tap away.
+    this.message.querySelector('button')?.remove();
+    if (this.solution && tone !== 'plain') this.message.append(el('button.button', { type: 'button', onclick: () => this.openHelp() }, icon('bulb'), 'Help me'));
+  }
+
+  // --- Help -----------------------------------------------------------------------
+  openHelp() {
+    if (!this.help.firstChild) {
+      this.help.append(helpPanel({
+        level: this.level,
+        solution: this.solution,
+        getCode: () => this.editor.value,
+        onUsed: () => { this.usedHelp = true; this.onChange?.({ code: this.editor.value, help: true }); },
+        onUse: (code) => {
+          this.stop();
+          this.editor.replace(code);
+          this.usedHelp = true;
+          this.closeHelp();
+          this.say('The answer is in your code now. Press Run to try it.');
+          this.#scrollToScene();
+        },
+        onWatch: (code, lines) => this.#demo(code, lines),
+        onClose: () => this.closeHelp(),
+      }));
+    }
+    this.element.classList.add('reading');
+    this.editor.blur();
+    this.help.scrollIntoView({ block: 'start', behavior: isCalm() ? 'auto' : 'smooth' });
+  }
+
+  closeHelp() {
+    this.help.replaceChildren();
+    this.element.classList.remove('reading');
+  }
+
+  /** Plays the answer in the picture, without touching the player's own code. */
+  #demo(code, { show, mark }) {
+    this.sound.unlock();
+    this.stop();
+    this.editor.mark(null);
+    this.element.classList.remove('reading');
+    this.after.replaceChildren();
+    this.say('');
+    this.showWorld(this.makeWorld());
+    const end = () => { mark(null); this.runner = null; this.#showState('Run'); };
+    this.runner = new Runner({
+      program: compile(code, commands, constants),
+      world: this.world,
+      ...this.#screen(),
+      on: {
+        step: ({ line, variables }) => { mark(line); this.#readout(variables); },
+        done: () => { end(); this.react('cheer'); this.say('That was the answer. Now it is your turn.'); },
+        error: (error) => { end(); throw error; },
+      },
+    });
+    this.#showState('Pause');
+    show(isCalm());
+    this.runner.play();
+  }
+
+  /** How a program is shown, whoever wrote it. */
+  #screen() {
+    return {
+      speed: () => this.store.settings.speed,
+      perform: (action, world, done) => {
+        this.sound.play(action.name ?? action, this.store.settings.speed);
+        this.stage.scene.perform(action, world, done);
+      },
+    };
   }
 
   // --- Running --------------------------------------------------------------------
@@ -118,6 +191,7 @@ export class Workbench {
 
   #prepare() {
     this.editor.blur();
+    this.closeHelp();
     this.after.replaceChildren();
     this.showWorld(this.makeWorld());
     this.#scrollToScene();
@@ -137,11 +211,7 @@ export class Workbench {
     this.runner = new Runner({
       program,
       world: this.world,
-      speed: () => this.store.settings.speed,
-      perform: (action, world, done) => {
-        this.sound.play(action.name ?? action, this.store.settings.speed);
-        this.stage.scene.perform(action, world, done);
-      },
+      ...this.#screen(),
       on: {
         step: ({ line, variables }) => { this.editor.mark(line); this.#readout(variables); },
         done: () => this.#end(() => this.onFinish({ program, facts, world: this.world, usedHelp: this.usedHelp })),
@@ -157,8 +227,7 @@ export class Workbench {
     const underneath = this.message.parentElement.getBoundingClientRect();
     const sideBySide = underneath.left >= stage.right;
     if (sideBySide || (stage.top >= 0 && underneath.top >= stage.bottom && underneath.top < innerHeight - 220)) return;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.element.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    this.element.scrollIntoView({ block: 'start', behavior: isCalm() ? 'auto' : 'smooth' });
   }
 
   #end(then) {
@@ -186,12 +255,6 @@ export class Workbench {
   #insert(text) {
     this.usedHelp = true;
     this.editor.insert(text);
-  }
-
-  #hint() {
-    this.usedHelp = true;
-    this.say(`Hint: ${this.hints[Math.min(this.hintsShown++, this.hints.length - 1)]}`);
-    this.onChange?.({ code: this.editor.value, help: true });
   }
 
   #showState(label) {

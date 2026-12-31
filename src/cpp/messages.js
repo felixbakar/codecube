@@ -77,7 +77,7 @@ export const msg = {
   badListSize: (v) => `the size of ${v} has to be 1 or more.`,
   noValueInList: (v, index) => `${v}[${index}] has no value yet.`,
   divideByZero: () => 'you can\'t divide by zero.',
-  endless: () => 'this loop never ends, so the program was stopped.',
+  endless: (why) => (why ? `this loop never ends, because ${why}.` : 'the program never ends, so it was stopped.'),
   tooDeep: (name) => `${name} calls itself too many times.`,
   noReturnReached: (name) => `${name} finished without reaching a return.`,
 

@@ -87,15 +87,30 @@ export function brokenRule(facts, level) {
   return null;
 }
 
+const RECENT = 120; // moves to look back at when a program never ends
+
 /** Runs a compiled program to the end without animation. */
 export function runInstantly(program, world) {
+  const trail = []; // the cells the cube has been in lately
   try {
-    for (const _ of execute(program, world, commands, constants, runOptions(world))); // eslint-disable-line no-unused-vars
+    for (const { action } of execute(program, world, commands, constants, runOptions(world))) {
+      if (action && !world.board) trail.push(`${world.x},${world.y}`);
+      if (trail.length > RECENT) trail.shift();
+    }
     return { world, error: null };
   } catch (error) {
     if (!(error instanceof CodeError)) throw error;
+    if (error.kind === 'endless' && !world.board) error.message += ` ${describeTrail(trail)}`;
     return { world, error: error.kind === 'done' ? null : error };
   }
+}
+
+/** What the cube was doing when it never finished. */
+function describeTrail(trail) {
+  const cells = new Set(trail).size;
+  if (!trail.length) return 'The cube never does anything in it.';
+  if (cells === 1) return 'The cube stays in the same cell all the time.';
+  return `The cube goes round and round in the same ${cells} cells.`;
 }
 
 /** Levels with a changing layout are also tried on worlds the player never sees. */

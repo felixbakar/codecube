@@ -7,7 +7,7 @@ import { whatIsMissing } from '../src/game/rules.js';
 import { Runner } from '../src/game/runner.js';
 import { createWorld } from '../src/game/world.js';
 import { findLevel } from '../src/levels/index.js';
-import { solutions } from './solutions.js';
+import { solutions } from '../src/levels/solutions.js';
 
 /** Plays a level like the screen does, but without waiting for the pictures. */
 function play(id, code, { step = false } = {}) {

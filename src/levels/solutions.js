@@ -1,4 +1,7 @@
-/** One solution per level. Kept out of src so they never ship with the game. */
+/**
+ * One solution per level. The tests play them, and the help shows them to players
+ * who are stuck. Indentation is added by format() in src/cpp/print.js.
+ */
 const times = (n, line) => Array(n).fill(line).join('\n');
 const loop = (n, body) => `for (int i = 0; i < ${n}; i++) {\n${body}\n}`;
 

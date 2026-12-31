@@ -23,6 +23,16 @@
   --warn-ink: #5c4300;
   --running: #fff0b8;
 
+  /* Code */
+  --code-keyword: #a83c00;
+  --code-type: #1747a6;
+  --code-command: #0a6652;
+  --code-own: #7a2f8f;
+  --code-number: #7d5200;
+  --code-constant: #a3204f;
+  --code-comment: #5b6973;
+  --code-symbol: #4b5964;
+
   /* DIN is the lettering on road signs, machines and shelf labels. */
   --display: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -50,5 +60,13 @@
     --warn-surface: #42371a;
     --warn-ink: #ffe08a;
     --running: #4a4120;
+    --code-keyword: #ff9f66;
+    --code-type: #8db9ff;
+    --code-command: #63dcba;
+    --code-own: #dda6ef;
+    --code-number: #f5cd5b;
+    --code-constant: #ff9eb8;
+    --code-comment: #93a2ad;
+    --code-symbol: #b3c0c9;
   }
 }

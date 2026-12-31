@@ -23,7 +23,30 @@ body.typing .stage-column { position: static; } /* the keyboard needs the room *
 .message[data-tone="error"] { background: var(--bad-surface); color: var(--bad); }
 .message[data-tone="warning"] { background: var(--warn-surface); color: var(--warn-ink); }
 
-.after:empty { display: none; }
+.message .button { display: flex; margin-top: 8px; min-height: 44px; }
+.after:empty, .help-slot:empty { display: none; }
+.help-slot { scroll-margin-top: 8px; }
+.reading .stage-column { position: static; } /* reading needs the room */
+.explained { scroll-margin-top: calc(77vw + 40px); } /* below the picture, which sticks to the top while the answer plays */
+
+.help { padding: 6px 14px 14px; background: var(--surface); border-top: 6px solid var(--steel); border-radius: 0 0 4px 4px; }
+.help-head { display: flex; align-items: center; justify-content: space-between; margin-right: -12px; }
+.help > p { margin-bottom: 8px; color: var(--ink-soft); }
+.help details { border-top: 1px solid var(--line); }
+.help summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; font-weight: 600; cursor: pointer; list-style: none; }
+.help summary::-webkit-details-marker { display: none; }
+.help summary .icon { color: var(--ink-soft); }
+.help details[open] summary .icon { transform: rotate(180deg); }
+.help-inside { display: grid; gap: 12px; padding-bottom: 16px; }
+.help-inside .button { min-height: 44px; padding: 8px 14px; }
+.hints { display: grid; gap: 8px; margin: 0; padding-left: 22px; }
+.explained { margin: 0; padding: 6px 0; list-style: none; background: var(--sunken); border-radius: 4px; }
+.explained li { padding: 4px 10px; }
+.explained li.running { background: var(--running); }
+.explained code { display: block; overflow-x: auto; font-size: 15px; font-weight: 600; white-space: pre; }
+.explained .meaning { display: block; font-size: 15px; line-height: 1.4; color: var(--ink-soft); }
+.fine { font-size: 15px; color: var(--ink-soft); }
+.help-button { min-height: 44px; padding: 4px 16px; border-color: var(--steel); }
 .farm-news { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; }
 .farm-news .icon { color: var(--good); margin-top: 1px; }
 .facts { white-space: pre-wrap; }
@@ -68,6 +91,8 @@ body.typing .stage-column { position: static; } /* the keyboard needs the room *
 .palette button[aria-pressed="true"] { background: var(--steel); border-color: var(--steel); color: #fff; }
 
 @media (min-width: 900px) {
+  .explained { scroll-margin-top: 12px; }
+  .reading .stage-column { position: sticky; }
   .level { max-width: 72rem; }
   .workbench { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
   .stage { margin: 0; border-radius: 4px; overflow: hidden; }

@@ -45,7 +45,7 @@ The grid is 6 columns by 4 rows, `[0, 0]` is the back left corner. A level uses 
 
 Colors are in `src/game/colors.js`. `low` is an obstacle for cells with something to see behind them.
 
-Then add a solution with the same `id` to `test/solutions.js`. The tests check that it
+Then add a solution with the same `id` to `src/levels/solutions.js`. Players who are stuck can see it. The tests check that it
 clears the level, reaches the target and that the starting code does not already win.
 
 A new level also needs a new part of the farm in `src/farm/parts.js`. Add it at the end of the list.
