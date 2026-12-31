@@ -30,6 +30,7 @@ export default {
   about: 'Arduino code for an ESP32',
   theme: 'bench',
   picture: 'stage-8.webp',
+  farmParts: 2,
   levels: [
     {
       id: 'lights-on',
@@ -201,6 +202,7 @@ export default {
     },
     {
       id: 'fix-board',
+      kind: 'repair',
       title: 'Repair: the warning lamp',
       task: 'The lamp should blink quickly, 200 ms on and 200 ms off, while the button on pin 9 is pressed. Otherwise it should be off. Find three mistakes.',
       layout: (random) => ({
@@ -225,6 +227,7 @@ export default {
     },
     {
       id: 'exam-8',
+      kind: 'exam',
       title: 'Exam: the smart plant pot',
       task: 'The plant lamp on pin 5 should be on when the light on pin 0 is below 1200. The pump on pin 6 should run when the soil on pin 1 is below 1500.',
       layout: (random) => ({

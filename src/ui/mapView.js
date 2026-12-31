@@ -1,8 +1,8 @@
 import { el, icon, star } from '../app/dom.js';
 import { flowers } from '../farm/parts.js';
-import { farmProgress, isOpen } from '../farm/progress.js';
+import { farmProgress, isOpen, nextOnPath } from '../farm/progress.js';
 import { TopView } from '../farm/topView.js';
-import { chapters, course, courseChapter, levels } from '../levels/index.js';
+import { chapters, course, courseChapter, findChapter, levels } from '../levels/index.js';
 
 const BOXES_PER_SHELF = 3;
 
@@ -11,19 +11,18 @@ const opened = new Map();
 
 /** Start page: the player's farm, the next thing to do, and every level. */
 export function mapView({ store, stage }) {
-  const next = levels.find((level) => !store.stars(level.id).clear) ?? null;
-  const started = levels.some((level) => store.stars(level.id).clear);
+  const next = nextOnPath(store);
   const farm = farmProgress(store);
   const picture = el('div.farm-picture');
 
   const element = el('main.map', {},
     el('header.hero', {}, picture, el('h1', {}, 'CodeCube')),
     el('p.farm-status', {}, describe(farm)),
-    farm.next ? el('a.button.go.continue', { href: `#/level/${farm.next.id}` }, `Build part ${farm.next.number}: ${farm.next.title}`) : null,
-    next ? el(`a.button.continue${farm.next ? '' : '.go'}`, { href: `#/level/${next.id}` }, started ? `Continue: ${next.number}. ${next.title}` : `Learn from the start: ${next.title}`) : null,
-    next || farm.next ? null : el('p.all-done', {}, 'You have solved every level. Go for the missing stars, or build something on the free floor.'),
+    next
+      ? el('a.button.go.continue', { href: `#/level/${next.id}` }, next.isCourse ? `Build part ${next.number}: ${next.title}` : `${next.number}. ${next.title}`)
+      : el('p.all-done', {}, 'You have solved every level. Go for the missing stars, or build something on the free floor.'),
     el('section.chapters', { 'aria-label': 'Chapters' },
-      chapterRow(courseChapter, course, store, farm.next, false),
+      chapterRow(courseChapter, course, store, farm.next, Boolean(next?.isCourse)),
       chapters.map((chapter) => {
         const own = levels.filter((level) => level.chapter === chapter.id);
         return chapterRow(chapter, own, store, next, own.includes(next));
@@ -47,10 +46,11 @@ export function mapView({ store, stage }) {
   };
 }
 
-function describe({ built, total, next }) {
-  if (!built) return 'This meadow is yours. Write code, and the cube builds a farm on it, one part at a time.';
+function describe({ built, total, next, isReady }) {
   if (!next) return 'Your farm is complete. Stars from the other levels still grow flowers.';
-  return `${built} of ${total} parts of your farm are built.`;
+  const when = isReady ? 'You are ready for the next one.' : `The next one comes after “${findChapter(next.after).title}”.`;
+  if (!built) return isReady ? 'This meadow is yours, and now you know enough to build on it.' : `This meadow is yours. Learn to write code first, and then build a farm on it. It starts after “${findChapter(next.after).title}”.`;
+  return `${built} of ${total} parts of your farm are built. ${when}`;
 }
 
 /** The same farm without 3D, for browsers that have no WebGL. */
@@ -69,8 +69,8 @@ function chapterRow(chapter, own, store, next, startsOpen) {
   for (let i = 0; i < own.length; i += BOXES_PER_SHELF) rows.push(own.slice(i, i + BOXES_PER_SHELF));
   const picture = (look, loading) => (chapter.picture ? el(`img.${look}`, { src: `./assets/${chapter.picture}`, alt: '', width: 1000, height: 425, loading, decoding: 'async' }) : null);
   const earned = store.countStars(own);
-  return el('details.chapter', { 'data-theme': chapter.theme, open: opened.get(chapter.id) ?? startsOpen, ontoggle: (event) => opened.set(chapter.id, event.currentTarget.open) },
-    el('summary', {},
+  return el('details.chapter', { 'data-theme': chapter.theme, open: opened.get(chapter.id) ?? startsOpen },
+    el('summary', { onclick: (event) => opened.set(chapter.id, !event.currentTarget.parentElement.open) },
       picture('thumb', 'eager'),
       el('div.chapter-name', {}, el('h2', {}, chapter.title), el('p', {}, chapter.about)),
       el('p.score', { 'aria-label': `${earned} of ${own.length * 3} stars` }, star(earned > 0), `${earned}/${own.length * 3}`),

@@ -2,6 +2,22 @@
 
 All notable changes to CodeCube. Newest first.
 
+## 0.7.0 (2026-12-31)
+
+### Added
+- A new start, from zero. The first two chapters are now six, with 66 new levels and much smaller steps: From zero, Again and again, Look first, Keep going, Boxes for numbers, and Your own commands.
+- Every new idea begins with code that is already finished, so all you do is press Run and watch. Then you change one thing, fill in what is missing, and only after that write it yourself.
+- Each level says what kind it is, from "Just watch" to "Exam". The line where your code goes is marked.
+- One path through the whole game. The big button always takes you to the next step, and the parts of the farm come after the chapters that teach what they need.
+
+### Changed
+- Levels have new numbers, since there are more of them. Stars and code are kept. What was level 12 is now level 56.
+- A few of the first levels are easier than before, and explain one thing at a time.
+
+### Fixed
+- Chapters on the start page stayed open after they were done.
+- Without 3D, the sails on the windmill were drawn in the wrong place.
+
 ## 0.6.0 (2026-12-31)
 
 ### Added

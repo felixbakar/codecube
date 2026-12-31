@@ -42,18 +42,18 @@ export class Editor {
 
   get value() { return this.input.value; }
 
-  /** Replaces all code without calling onChange. */
-  load(code) {
+  /** Replaces all code without calling onChange. `gap` is the number of a line that waits for code. */
+  load(code, gap = null) {
     this.input.value = code;
     this.history = [];
-    // Start in the first gap that is waiting for code, or on the last line.
-    const gap = this.#lines().findIndex((line) => line.length > 0 && !line.trim());
-    this.line = gap >= 0 ? gap : Math.max(this.#lines().length - 1, 0);
-    this.mark(null);
+    // Start in the gap, or on the last line.
+    const empty = this.#lines().findIndex((line) => line.length > 0 && !line.trim());
+    this.line = gap ? gap - 1 : empty >= 0 ? empty : Math.max(this.#lines().length - 1, 0);
+    this.mark(gap, 'gap');
     this.#refresh();
   }
 
-  /** Highlights a line. `tone` is 'running' or 'error'. */
+  /** Highlights a line. `tone` is 'running', 'error' or 'gap'. */
   mark(line, tone = 'running') {
     this.bar.hidden = !line;
     if (!line) return;

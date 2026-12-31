@@ -5,6 +5,7 @@ Add one object to the `levels` list in a chapter file. Order in the list is orde
 ```js
 {
   id: 'staircase',              // stable key for saved progress, never change it
+  kind: 'write',                // what the player does, see below
   title: 'The staircase',
   task: 'Climb the staircase to the charging pad.',
   learn: { title: 'while', text: 'A short explanation.', code: 'while (…) {\n}' }, // optional, for new concepts
@@ -16,7 +17,8 @@ Add one object to the `levels` list in a chapter file. Order in the list is orde
     report: 3,                  // number that report() must send
   },
   buttons: ['forward();'],      // command buttons, leave out for none
-  code: '',                     // code the editor starts with
+  code: '',                     // code the editor starts with. A line with ___ is a gap to fill
+  theme: 'site',                // optional, another place than the rest of the chapter
   hints: ['A small nudge.', 'Almost the whole answer.'],
   maxCalls: { forward: 1 },     // optional, 0 means the command can't be used
   needs: ['for'],               // optional, see NEEDS in src/game/rules.js
@@ -25,6 +27,22 @@ Add one object to the `levels` list in a chapter file. Order in the list is orde
   win: 'What the player just learned.',
 }
 ```
+
+## Small steps
+
+The difficulty starts at zero and grows slowly. A new idea goes through these kinds of levels, in this order:
+
+| `kind` | The player | |
+| --- | --- | --- |
+| `watch` | presses Run and sees what happens | `code` is the whole answer. No hints or target needed |
+| `change` | changes one thing | |
+| `fill` | adds what is missing | `code` has a line with `___` |
+| `write` | writes all of it | The default |
+| `repair` | finds a mistake | One mistake first, three later |
+| `exam` | uses what the chapter taught | Nothing new |
+
+In the first six chapters a level never brings more than one new idea, and the first level with it is always a
+`watch`. The tests check that.
 
 The grid is 6 columns by 4 rows, `[0, 0]` is the back left corner. A level uses the stage of its chapter (`theme`).
 
@@ -72,5 +90,6 @@ The names are pieces from `src/farm/parts.js`. Every piece has to be built exact
 
 ## Adding a chapter
 
-`{ id, title, about, theme, picture, levels }`. `theme` is a stage from `src/scene/stages/index.js` and `picture`
-is an optional image in `assets/` (1000 × 425) that is shown on top of the shelf.
+`{ id, title, about, theme, picture, farmParts, levels }`. `theme` is a stage from `src/scene/stages/index.js` and `picture`
+is an optional image in `assets/` (1000 × 425) that is shown on top of the shelf. `farmParts` is how many parts of
+the farm to build after the chapter. Together they have to be as many as there are parts.

@@ -11,6 +11,7 @@ export default {
   about: 'Dig, build, and loops inside loops',
   theme: 'site',
   picture: 'stage-3.webp',
+  farmParts: 2,
   levels: [
     {
       id: 'dig',
@@ -109,6 +110,7 @@ export default {
     },
     {
       id: 'fix-site',
+      kind: 'repair',
       title: 'Repair: the list',
       task: 'Someone tried to build from a list. Find three mistakes.',
       layout: { start: [0, 2], blueprint: row([1, 3, 2, 4]) },
@@ -120,6 +122,7 @@ export default {
     },
     {
       id: 'exam-3',
+      kind: 'exam',
       title: 'Exam: both sides',
       task: 'Follow the blueprint on both sides of the road. Build up, and dig where it says less than 0. Report how many blocks you built.',
       layout: (random) => {

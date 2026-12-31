@@ -9,6 +9,7 @@ export default {
   about: 'Measuring, calculating and lists',
   theme: 'greenhouse',
   picture: 'stage-5.webp',
+  farmParts: 0,
   levels: [
     {
       id: 'first-plant',
@@ -92,6 +93,7 @@ export default {
     },
     {
       id: 'fix-garden',
+      kind: 'repair',
       title: 'Repair: the notebook',
       task: 'This code saves every measurement in a list and reports the average. Find three mistakes.',
       learn: { title: 'Filling a list', text: 'A list can start empty: write only its size. Then put a value in each box with = and read them later.', code: 'int soil[5];\nsoil[0] = readSoil();' },
@@ -104,6 +106,7 @@ export default {
     },
     {
       id: 'exam-5',
+      kind: 'exam',
       title: 'Exam: below average',
       task: 'Water every plant that is drier than the average with 20, and no others. Report how many you watered.',
       layout: (random) => {

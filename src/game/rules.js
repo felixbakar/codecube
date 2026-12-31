@@ -142,6 +142,6 @@ export function judge({ program, facts, world, level, usedHelp }) {
   return {
     cleared: true,
     message: level.win ?? 'Done!',
-    stars: { clear: true, short: facts.statements <= level.target, hand: !usedHelp },
+    stars: { clear: true, short: facts.statements <= (level.target ?? Infinity), hand: !usedHelp },
   };
 }

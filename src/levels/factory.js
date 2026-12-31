@@ -29,6 +29,7 @@ export default {
   about: 'switch, counting and sorting',
   theme: 'factory',
   picture: 'stage-7.webp',
+  farmParts: 2,
   levels: [
     {
       id: 'bin',
@@ -160,6 +161,7 @@ export default {
     },
     {
       id: 'fix-sort',
+      kind: 'repair',
       title: 'Repair: the sorter',
       task: 'The sorting robot got its program mixed up. Find three mistakes, so the lightest parcel ends up to the left.',
       layout: (random) => { const list = weights(random, 5); return { start: [0, 1], ...row(list.sort((a, b) => b - a)), order: 'sorted' }; },
@@ -170,6 +172,7 @@ export default {
     },
     {
       id: 'exam-7',
+      kind: 'exam',
       title: 'Exam: the whole line',
       task: 'Red ahead, green to the right, blue behind. When the line is empty, report the average weight of the parcels.',
       layout: (random) => {

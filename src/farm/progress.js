@@ -1,4 +1,4 @@
-import { course, levels } from '../levels/index.js';
+import { course, levels, path } from '../levels/index.js';
 
 const MOST_FLOWERS = 180; // there is only so much room in the meadow
 
@@ -8,15 +8,21 @@ const MOST_FLOWERS = 180; // there is only so much room in the meadow
  * from all other levels grow flowers in the meadow.
  */
 export function farmProgress(store) {
-  const done = course.filter((level) => store.stars(level.id).clear);
+  const isClear = ({ id }) => store.stars(id).clear;
+  const done = course.filter(isClear);
+  const next = course.find((level) => !isClear(level)) ?? null;
   return {
     built: done.length,
     total: course.length,
-    next: course.find((level) => !store.stars(level.id).clear) ?? null,
+    next,
+    isReady: Boolean(next) && levels.filter((level) => level.chapter === next.after).every(isClear), // the chapter before it is done
     pieces: done.flatMap((level) => level.builds),
     flowers: Math.min(store.countStars(levels), MOST_FLOWERS),
   };
 }
+
+/** The next thing to do, on the way from the first line of code to the last part of the farm. */
+export const nextOnPath = (store) => path.find((level) => !store.stars(level.id).clear && isOpen(level, store)) ?? null;
 
 /** The farm is built in order. Every other level is always open. */
 export const isOpen = (level, store) => !level.isCourse || course.slice(0, level.number - 1).every((before) => store.stars(before.id).clear);

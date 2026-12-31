@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../src/app/store.js';
-import { farmProgress, isOpen } from '../src/farm/progress.js';
+import { farmProgress, isOpen, nextOnPath } from '../src/farm/progress.js';
 import { flowers, isAcrossTheRoad, meadow, pieces, ROCKET_PIECES, spinning, still, together } from '../src/farm/parts.js';
 import { runInstantly } from '../src/game/rules.js';
 import { commands, constants } from '../src/game/commands.js';
@@ -42,10 +42,10 @@ test('a new piece ends up exactly where it belongs', () => {
 
 test('the farm is what has been built on the course, and other stars grow flowers', () => {
   const store = new Store(memory());
-  assert.deepEqual(farmProgress(store), { built: 0, total: course.length, next: course[0], pieces: [], flowers: 0 });
+  assert.deepEqual(farmProgress(store), { built: 0, total: course.length, next: course[0], isReady: false, pieces: [], flowers: 0 });
   store.addStars(course[0].id, ALL);
   store.addStars(levels[0].id, { clear: true, short: false, hand: true });
-  assert.deepEqual(farmProgress(store), { built: 1, total: course.length, next: course[1], pieces: course[0].builds, flowers: 2 });
+  assert.deepEqual(farmProgress(store), { built: 1, total: course.length, next: course[1], isReady: false, pieces: course[0].builds, flowers: 2 });
   for (const level of [...course, ...levels]) store.addStars(level.id, ALL);
   const done = farmProgress(store);
   assert.equal(done.next, null);
@@ -59,6 +59,18 @@ test('the farm is built in order, and all other levels are open', () => {
   assert.deepEqual(course.map((level) => isOpen(level, store)), course.map((_, i) => i === 0));
   store.addStars(course[0].id, ALL);
   assert.ok(isOpen(course[1], store) && !isOpen(course[2], store));
+});
+
+test('the next thing to do follows the path, and skips what is done', () => {
+  const store = new Store(memory());
+  assert.equal(nextOnPath(store).id, levels[0].id);
+  const first = levels.filter((level) => level.chapter === course[0].after);
+  for (const level of first) store.addStars(level.id, ALL);
+  assert.equal(nextOnPath(store), course[0]);
+  assert.ok(farmProgress(store).isReady);
+  store.addStars(course[0].id, ALL);
+  store.addStars(course[1].id, ALL);
+  assert.equal(nextOnPath(store), levels[first.length]);
 });
 
 test('mistakes on the farm are explained', () => {

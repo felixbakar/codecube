@@ -10,6 +10,7 @@ export default {
   about: 'Flying, comparing and combining answers',
   theme: 'town',
   picture: 'stage-4.webp',
+  farmParts: 2,
   levels: [
     {
       id: 'take-off',
@@ -121,6 +122,7 @@ export default {
     },
     {
       id: 'fix-flight',
+      kind: 'repair',
       title: 'Repair: the autopilot',
       task: 'The autopilot crashes. Find three mistakes.',
       layout: { start: [0, 2], blocks: [[1, 2, 1], [2, 2, 4], [3, 2, 2]], pad: [5, 2] },
@@ -131,6 +133,7 @@ export default {
     },
     {
       id: 'exam-4',
+      kind: 'exam',
       title: 'Exam: the beacon',
       task: 'The cube carries a beacon. Find the tallest house and put the beacon on its roof.',
       layout: (random) => {

@@ -16,6 +16,7 @@ export default {
   about: 'Waiting, codes, true or false',
   theme: 'vault',
   picture: 'stage-6.webp',
+  farmParts: 0,
   levels: [
     {
       id: 'plate',
@@ -126,6 +127,7 @@ export default {
     },
     {
       id: 'fix-vault',
+      kind: 'repair',
       title: 'Repair: the night guard',
       task: 'The code for the door is the number on the screen plus 7. Find the three mistakes in the guard\'s program.',
       layout: (random) => {
@@ -140,6 +142,7 @@ export default {
     },
     {
       id: 'exam-6',
+      kind: 'exam',
       title: 'Exam: the gold',
       task: 'The code is the two digits on the screen added together. Get past the lasers and fetch both gold stacks.',
       layout: (random) => {

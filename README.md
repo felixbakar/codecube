@@ -1,6 +1,6 @@
 # CodeCube
 
-A game that teaches C++. You write code, and the cube drives, digs, builds, flies, waters plants, opens vaults, sorts parcels and programs an ESP32 in 3D.
+A game that teaches C++, starting from zero. You write code, and the cube drives, digs, builds, flies, waters plants, opens vaults, sorts parcels and programs an ESP32 in 3D.
 On the farm course, everything your code builds stays, from the first pegs in the ground to a rocket behind the barn.
 
 **Play: https://felixbakar.github.io/codecube/**
@@ -25,8 +25,9 @@ No framework, no bundler and no dependencies. The browser loads the modules in `
 
 | I want to… | Do this |
 | --- | --- |
-| Add a level | Add an object in `src/levels/chapterN.js` and a solution in `src/levels/solutions.js`. See [the level guide](src/levels/README.md) |
-| Add a chapter | Create `src/levels/chapterN.js` and list it in `src/levels/index.js` |
+| Add a level | Add an object in the chapter's file in `src/levels/` and a solution in `src/levels/solutions.js`. See [the level guide](src/levels/README.md) |
+| Add a chapter | Create a file in `src/levels/` and list it in `src/levels/index.js`, where it belongs in the order |
+| Change the order | `path` in `src/levels/index.js` is everything in the order it is played. `farmParts` in a chapter says how many parts of the farm come after it |
 | Add a command for the cube | Add an entry in `src/game/commands.js`. The help page and the interpreter pick it up |
 | Add a part to the circuit board | Behavior in `src/game/board.js`, model in `src/scene/models/electronics.js`, and draw it in `#addElectronics` in `src/scene/scene.js` |
 | Add an animation | Add a function in `src/scene/animations.js` and return its name from the command. `flatScene.js` needs nothing, it draws the world again after each step |

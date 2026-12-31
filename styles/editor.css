@@ -33,6 +33,7 @@
 .line-bar { position: absolute; left: 0; right: 0; top: calc(8px + var(--line) * var(--code-line)); height: var(--code-line); }
 .line-bar.running { background: var(--running); }
 .line-bar.error { background: var(--bad-surface); }
+.line-bar.gap { border: 2px dashed var(--steel); border-radius: 4px; margin: 0 6px 0 4px; }
 
 /* Colors for code, wherever it is shown. */
 .tok-keyword { color: var(--code-keyword); }

@@ -22,7 +22,7 @@ export function helpPanel({ level, solution, getCode, onUsed, onUse, onWatch, on
       el('h2', {}, 'Help'),
       el('button.tool', { type: 'button', 'aria-label': 'Close help', onclick: onClose }, icon('close'))),
     el('p', {}, 'Open as much as you need. Start at the top.'),
-    part('Give me a hint', () => hints(level, onUsed)),
+    level.hints ? part('Give me a hint', () => hints(level, onUsed)) : null,
     part('Which commands do I need?', () => toolbox(answer)),
     part('Explain the code I have', () => ownCode(getCode())),
     part('Show me the answer', () => { onUsed(); return answerPart(answer, onUse, onWatch); }));

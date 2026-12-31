@@ -1,5 +1,8 @@
 .level .bar h1 { display: flex; align-items: baseline; gap: 10px; }
 .level .bar .number { color: var(--steel); }
+.kind { margin-bottom: 4px; font-size: 15px; color: var(--ink-soft); }
+.kind strong { margin-right: 4px; color: var(--steel); }
+.lesson { display: flex; gap: 8px; margin: 8px 0 10px; padding: 10px 12px; background: var(--sunken); border-radius: 4px; }
 .task { font-size: 18px; line-height: 1.45; }
 .rules { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 0; padding: 0; color: var(--ink-soft); }
 .rules li { margin-left: 18px; }

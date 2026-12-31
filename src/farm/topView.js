@@ -53,13 +53,13 @@ export class TopView {
   }
 }
 
-/** Pieces that spin are built around their own middle. */
+/** Pieces that spin are built around their own middle. Triangles can share corners, so each one is only moved once. */
 function addAt(shape, { build, spins }) {
   const from = shape.vertices.length;
   build(shape);
   if (!spins) return;
   const [x, y, z] = spins.center;
-  for (const vertex of shape.vertices.slice(from)) { vertex[0] += x; vertex[1] += y; vertex[2] += z; }
+  for (const vertex of new Set(shape.vertices.slice(from))) { vertex[0] += x; vertex[1] += y; vertex[2] += z; }
 }
 
 /** What stands on the farm in a world right now. */

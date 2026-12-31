@@ -71,15 +71,16 @@ export class Workbench {
   }
 
   /** Call when the element is in the page. */
-  start({ code, help = false }) {
+  start({ code, help = false, gap = null }) {
     this.stageSlot.append(this.stage.canvas);
-    this.setCode(code, help);
+    this.setCode(code, help, gap);
     this.showWorld(this.makeWorld());
   }
 
-  setCode(code, help = false) {
+  /** `gap` is the number of a line that waits for code. */
+  setCode(code, help = false, gap = null) {
     this.usedHelp = help;
-    this.editor.load(code);
+    this.editor.load(code, gap);
   }
 
   showWorld(world) {

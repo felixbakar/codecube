@@ -5,6 +5,9 @@
 const times = (n, line) => Array(n).fill(line).join('\n');
 const loop = (n, body) => `for (int i = 0; i < ${n}; i++) {\n${body}\n}`;
 
+const TAKE = 'if (boxHere()) {\npickUp();\n}';
+const FOLLOW = 'if (wallAhead()) {\nleft();\n} else {\nforward();\n}';
+const GO = `void go(int steps) {\n${loop('steps', 'forward();')}\n}`;
 const STEP = 'void step() {\n  while (laserAhead()) {\n    wait();\n  }\n  forward();\n}';
 const COMPARE = 'if (weigh() > weighAhead()) {\n  swap();\n}';
 const BUBBLE_SORT = `up();\nforward();\nfor (int pass = 0; pass < 4; pass++) {\n${loop(4, `${COMPARE}\nforward();`)}\n${loop(4, 'back();')}\n}`;
@@ -36,13 +39,92 @@ const sketch = (setup, body, top = '') => `${top}void setup() {\n  ${setup.join(
 const onOff = (test, pin) => `if (${test}) {\n  digitalWrite(${pin}, HIGH);\n} else {\n  digitalWrite(${pin}, LOW);\n}`;
 
 export const solutions = {
+  // From zero
+  'zero-run': 'forward();\npickUp();',
+  'zero-one-more': 'forward();\nforward();\npickUp();',
+  'zero-order': 'forward();\npickUp();',
+  'zero-two': 'forward();\nforward();\npickUp();\nforward();\npickUp();',
+  'zero-right': 'right();\nforward();\npickUp();',
+  'zero-left': 'left();\nforward();\npickUp();',
+  'zero-corner': 'forward();\nforward();\nright();\nforward();\npickUp();',
+  'zero-build': 'build();\nbuild();',
+  'zero-dig': 'dig();\nright();\ndig();',
+  'zero-bridge': `forward();\nbuild();\n${times(3, 'forward();')}`,
+  'zero-fly': 'up();\nforward();\nforward();\ndown();',
+  'zero-semicolon': 'forward();\nforward();\npickUp();',
+  'zero-wrong-turn': 'forward();\nforward();\nleft();\nforward();\npickUp();',
+  'exam-zero': 'forward();\nforward();\npickUp();\nright();\nforward();\nforward();\npickUp();\nleft();\nforward();\nforward();',
+
+  // Again and again
+  'loop-watch': `${loop(4, 'forward();')}\npickUp();`,
+  'loop-number': `${loop(5, 'forward();')}\npickUp();`,
+  'loop-fill': `${loop(3, 'forward();')}\npickUp();`,
+  'loop-tower': loop(3, 'build();'),
+  'loop-pair': loop(3, 'forward();\npickUp();'),
+  'loop-outside': `${loop(3, 'forward();')}\npickUp();`,
+  'loop-bridge': `${loop(3, 'build();\nforward();')}\nforward();`,
+  'loop-twice': `${loop(4, 'forward();')}\nleft();\n${loop(2, 'forward();')}\npickUp();`,
+  'loop-square': loop(3, 'forward();\nforward();\npickUp();\nleft();'),
+  'loop-i': loop(4, 'report(i);\nforward();'),
+  'loop-one-too-many': `${loop(3, 'forward();')}\npickUp();`,
+  'exam-loops': `${loop(3, 'build();\nforward();')}\nleft();\n${loop(2, 'forward();\npickUp();')}\nforward();`,
+
+  // Look first
+  'if-watch': `forward();\n${TAKE}`,
+  'if-fill': `forward();\n${TAKE}`,
+  'if-second': `forward();\n${TAKE}\nforward();\n${TAKE}`,
+  'if-loop': loop(3, `forward();\n${TAKE}`),
+  'if-wall': 'if (wallAhead()) {\nright();\n}\nforward();',
+  'if-wall-left': 'forward();\nif (wallAhead()) {\nleft();\n}\nforward();',
+  'else-watch': 'if (wallAhead()) {\nright();\n} else {\nforward();\n}\nforward();',
+  'else-fill': loop(5, FOLLOW),
+  'else-write': loop(7, FOLLOW),
+  'if-not': 'if (!wallAhead()) {\nforward();\n}',
+  'fix-if': loop(4, `forward();\n${TAKE}`),
+  'exam-choices': `${loop(3, `forward();\n${TAKE}`)}\nleft();\n${loop(3, `forward();\n${TAKE}`)}`,
+
+  // Keep going
+  'while-watch': 'while (!wallAhead()) {\nforward();\n}',
+  'while-fill': 'while (!wallAhead()) {\nforward();\n}',
+  'while-corner': 'while (!wallAhead()) {\nforward();\n}\nleft();\nwhile (!wallAhead()) {\nforward();\n}',
+  'while-check': `while (!wallAhead()) {\nforward();\n${TAKE}\n}`,
+  'while-pad': 'while (!onPad()) {\nforward();\n}',
+  'while-home': `while (!onPad()) {\n${FOLLOW}\n}`,
+  'fix-while': `while (!onPad()) {\n${FOLLOW}\n}`,
+  'while-all': `while (!onPad()) {\n${TAKE}\nforward();\n}`,
+
+  // Boxes for numbers
+  'var-watch': `int steps = 4;\n${loop('steps', 'forward();')}\npickUp();`,
+  'var-change': `int steps = 5;\n${loop('steps', 'forward();')}\npickUp();`,
+  'var-report': 'int parcels = 4;\nreport(parcels);',
+  'var-plus': 'int count = 0;\ncount++;\ncount++;\ncount++;\nreport(count);',
+  'var-count-fill': `int count = 0;\n${loop(5, 'forward();\nif (boxHere()) {\ncount++;\n}')}\nreport(count);`,
+  'var-measure-fill': 'int steps = 0;\nwhile (!wallAhead()) {\nforward();\nsteps++;\n}\nreport(steps);',
+  'var-home': `int steps = 0;\nwhile (!wallAhead()) {\nforward();\nsteps++;\n}\npickUp();\nleft();\nleft();\n${loop('steps', 'forward();')}`,
+  'var-rest': loop(4, 'report(i % 2);\nforward();'),
+  'fix-start': `int count = 0;\n${loop(5, 'forward();\nif (boxHere()) {\ncount++;\n}')}\nreport(count);`,
+  'exam-numbers': 'int count = 0;\nwhile (!wallAhead()) {\nforward();\nif (boxHere()) {\ncount++;\n}\n}\nreport(count);',
+
+  // Your own commands
+  'fn-watch': `void fetch() {\nforward();\npickUp();\n}\n\n${times(3, 'fetch();')}`,
+  'fn-body': `void fetch() {\nforward();\npickUp();\n}\n\n${times(4, 'fetch();')}`,
+  'fn-call': 'void turnAround() {\nleft();\nleft();\n}\n\nforward();\npickUp();\nturnAround();\nforward();\nforward();\npickUp();',
+  'fn-aisle': 'void fetch() {\nleft();\nforward();\nforward();\npickUp();\nleft();\nleft();\nforward();\nforward();\nleft();\n}\n\nfetch();\nforward();\nforward();\nfetch();',
+  'fn-go': `${GO}\n\ngo(3);\nleft();\ngo(2);\npickUp();`,
+  'fn-go-change': `${GO}\n\ngo(4);\nleft();\ngo(3);\npickUp();`,
+  'fn-answer': 'int add(int a, int b) {\nreturn a + b;\n}\n\nreport(add(2, 3));',
+  'fn-answer-fill': 'int walk() {\nint steps = 0;\nwhile (!wallAhead()) {\nforward();\nsteps++;\n}\nreturn steps;\n}\n\nint a = walk();\nreport(a);',
+  'fix-go': `${GO}\n\ngo(3);\npickUp();`,
+  'fn-rows': `void check() {\n${TAKE}\n}\nvoid row() {\n${loop(5, 'forward();\ncheck();')}\n}\n\nrow();\nleft();\nforward();\nleft();\nrow();`,
+
+  // Levels that ask for a little more
   forward: `${times(3, 'forward();')}\npickUp();`,
   turn: `${times(3, 'forward();')}\nleft();\n${times(2, 'forward();')}\npickUp();`,
   pad: 'forward(); forward(); pickUp(); right(); forward(); forward(); left(); forward(); forward();',
   for: `${loop(5, 'forward();')}\npickUp();`,
   'every-cell': loop(5, 'forward();\npickUp();'),
   staircase: loop(3, 'forward();\nleft();\nforward();\nright();'),
-  'fix-syntax': `forward();\nforward();\npickUp();\nleft();\n${loop(2, 'forward();')}`,
+  'fix-syntax': 'forward();\nforward();\npickUp();\nleft();\nforward();\nforward();',
   'fix-logic': `${loop(3, 'forward();')}\nleft();\n${loop(2, 'forward();')}\npickUp();\nright();\nforward();\nforward();`,
   'if-box': loop(5, 'forward();\nif (boxHere()) {\n  pickUp();\n}'),
   while: 'while (!wallAhead()) {\n  forward();\n}\npickUp();',
