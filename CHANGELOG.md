@@ -2,6 +2,12 @@
 
 All notable changes to CodeCube. Newest first.
 
+## 0.1.1 (2026-12-31)
+
+### Changed
+- New picture on the start page, with the whole cube in view.
+- Publishing no longer stops halfway when two changes are pushed close together.
+
 ## 0.1.0 (2026-12-31)
 
 First version on GitHub Pages.

@@ -5,7 +5,7 @@ import { addParcel } from './parcel.js';
 
 /** The warehouse around the 6 × 4 cells: back wall, doors, guard rails and stacked pallets. */
 export function hall(shape) {
-  shape.box([2.5, 1.3, -1.5], [16, 2.8, 0.1], { color: [0.80, 0.83, 0.86], material: SURFACE.WALL_PANEL });
+  shape.box([2.5, 2.4, -1.5], [16, 5, 0.1], { color: [0.80, 0.83, 0.86], material: SURFACE.WALL_PANEL });
   shape.box([2.5, 0.12, -1.44], [16, 0.24, 0.04], { color: [0.30, 0.34, 0.40] });
 
   for (const x of [0.1, 2.5, 4.9]) {
