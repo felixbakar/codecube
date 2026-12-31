@@ -1,6 +1,6 @@
 {
   "name": "codecube",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "A game that teaches C++. Write code, drive the cube.",
   "private": true,
   "type": "module",

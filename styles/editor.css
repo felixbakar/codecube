@@ -8,7 +8,7 @@
 .gutter .current { background: var(--steel); color: #fff; font-weight: 600; }
 .code-area { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 .colors { position: absolute; inset: 0; overflow: visible; padding: 8px 10px; background: none; border-radius: 0; color: var(--ink); white-space: pre; font: 16px/var(--code-line) var(--code); pointer-events: none; }
-/* The text itself is invisible. What shows is the colored copy behind it, so both need the same font and padding. */
+/* The colored copy lies on top of the text, so both need the same font and padding. */
 .code {
   position: relative;
   display: block;
@@ -17,8 +17,7 @@
   margin: 0;
   padding: 8px 10px;
   background: transparent;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: var(--ink);
   caret-color: var(--ink);
   border: 0;
   border-radius: 0;
@@ -28,6 +27,8 @@
   white-space: pre;
   font: 16px/var(--code-line) var(--code); /* 16px or more, or iPhones zoom in */
 }
+/* Set by editor.js when the colored copy is in place. Without it the plain text shows. */
+.code.has-colors { color: transparent; -webkit-text-fill-color: transparent; }
 .editor:focus-within { border-color: var(--steel); }
 .line-bar { position: absolute; left: 0; right: 0; top: calc(8px + var(--line) * var(--code-line)); height: var(--code-line); }
 .line-bar.running { background: var(--running); }

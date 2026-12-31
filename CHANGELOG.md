@@ -2,6 +2,12 @@
 
 All notable changes to CodeCube. Newest first.
 
+## 0.5.1 (2026-12-31)
+
+### Fixed
+- The code in the editor could be invisible. The colors now lie on top of the text, and the plain text is only hidden when the colors are in place.
+- A browser can no longer mix files from two versions. Every file has the version in its address, and the styles are part of the page.
+
 ## 0.5.0 (2026-12-31)
 
 ### Added

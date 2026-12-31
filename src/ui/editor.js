@@ -11,7 +11,7 @@ const indentAfter = (line) => indentOf(line) + (OPENS_BLOCK.test(line) || IS_CAS
 
 /**
  * Code editor made for phones: a plain textarea with line numbers, a colored
- * copy of the text right behind it (a textarea can't have colors), a row of
+ * copy of the text on top of it (a textarea can't have colors), a row of
  * symbols that are hard to reach on a phone keyboard, and buttons that insert
  * whole commands under the selected line.
  */
@@ -37,7 +37,7 @@ export class Editor {
     this.symbols = el('div.symbols', { role: 'group', 'aria-label': 'Symbols' }, SYMBOLS.map((symbol) => el('button', {
       type: 'button', onmousedown: keepFocus, onclick: () => this.#typeSymbol(symbol),
     }, symbol)));
-    this.element = el('div.editor', {}, this.symbols, el('div.editor-body', {}, this.gutter, el('div.code-area', {}, this.bar, this.colors, this.input)));
+    this.element = el('div.editor', {}, this.symbols, el('div.editor-body', {}, this.gutter, el('div.code-area', {}, this.bar, this.input, this.colors)));
   }
 
   get value() { return this.input.value; }
@@ -144,7 +144,13 @@ export class Editor {
     this.gutter.replaceChildren(...Array.from({ length: count }, (_, i) => el(i === this.line ? 'span.current' : 'span', {}, String(i + 1))));
     this.input.style.setProperty('--lines', Math.max(count, 4));
     this.colors.replaceChildren(...highlight(this.input.value));
+    this.input.classList.toggle('has-colors', this.#colorsWork());
     this.#followScroll();
+  }
+
+  /** The plain text is only hidden when the colored copy really covers it, so the code can always be read. */
+  #colorsWork() {
+    return this.colors.textContent === this.input.value && this.colors.offsetWidth > 0 && getComputedStyle(this.colors).position === 'absolute';
   }
 
   /** Long lines scroll sideways in the textarea, so the colors have to follow. */

@@ -44,9 +44,27 @@ test('the build saves every file for offline use', async () => {
     for (const file of files) assert.ok(worker.includes(`"./${file}"`), file);
     for (const file of ['index.html', 'src/main.js', 'styles/map.css', 'assets/hero.webp', 'manifest.webmanifest']) assert.ok(files.includes(file), file);
     const html = await readFile(path.join(out, 'index.html'), 'utf8');
-    assert.ok(html.includes('rel="modulepreload" href="./src/main.js"'));
+    const [, version] = html.match(/rel="modulepreload" href="\.\/src\/main\.js\?v=(\w{12})"/);
+    assert.ok(worker.includes(`"${version}"`));
     const manifest = JSON.parse(await readFile(path.join(out, 'manifest.webmanifest'), 'utf8'));
     for (const { src } of manifest.icons) assert.ok(files.includes(src), src);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
+test('the built site can not mix files from two versions', async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), 'codecube-'));
+  try {
+    const files = await build(out);
+    const html = await readFile(path.join(out, 'index.html'), 'utf8');
+    const [, version] = html.match(/src="\.\/src\/main\.js\?v=(\w+)"/);
+    assert.ok(!html.includes('rel="stylesheet"'), 'the styles are inside the page');
+    assert.ok(html.includes('.code.has-colors') && !html.includes('url("../'));
+    for (const file of files.filter((name) => name.endsWith('.js'))) {
+      const source = await readFile(path.join(out, file), 'utf8');
+      for (const [, address] of source.matchAll(/(?:from|import)\s+'(\.[^']+)'/g)) assert.ok(address.endsWith(`.js?v=${version}`), `${file} imports ${address}`);
+    }
   } finally {
     await rm(out, { recursive: true, force: true });
   }
