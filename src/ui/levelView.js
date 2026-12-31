@@ -1,4 +1,5 @@
 import { el, icon, star } from '../app/dom.js';
+import { farmProgress } from '../farm/progress.js';
 import { judge, NEEDS } from '../game/rules.js';
 import { createWorld } from '../game/world.js';
 import { levelAfter } from '../levels/index.js';
@@ -8,6 +9,7 @@ import { Workbench } from './workbench.js';
 export function levelView({ level, stage, store, sound }) {
   const bench = new Workbench({
     stage, store, sound,
+    theme: level.theme,
     buttons: level.buttons,
     hints: level.hints,
     makeWorld: () => createWorld(level.layout),
@@ -30,9 +32,11 @@ export function levelView({ level, stage, store, sound }) {
       bench.react('puzzled');
       return;
     }
+    const before = farmProgress(store);
     const total = store.addStars(level.id, verdict.stars);
+    const after = farmProgress(store);
     bench.say('');
-    bench.after.replaceChildren(resultCard(level, verdict, run.facts, total));
+    bench.after.replaceChildren(resultCard(level, verdict, run.facts, total, farmNews(before, after)));
     bench.react('cheer');
   }
 
@@ -65,7 +69,7 @@ function firstTip(level) {
 
 function ruleList(level) {
   const rules = [
-    ...Object.entries(level.maxCalls ?? {}).map(([name, max]) => [el('code', {}, `${name}()`), ` at most ${max === 1 ? 'once' : max === 2 ? 'twice' : `${max} times`}`]),
+    ...Object.entries(level.maxCalls ?? {}).map(([name, max]) => [el('code', {}, `${name}()`), max === 0 ? ' can\'t be used' : ` at most ${max === 1 ? 'once' : max === 2 ? 'twice' : `${max} times`}`]),
     ...(level.needs ?? []).map((need) => [`Use ${NEEDS[need]}`]),
   ];
   return rules.length ? el('ul.rules', {}, rules.map((rule) => el('li', {}, rule))) : null;
@@ -79,11 +83,19 @@ function learnCard(level, store) {
     code ? el('pre', {}, code) : null);
 }
 
-function resultCard(level, { message, stars }, facts, total) {
+/** What this run did for the farm, as a sentence. */
+function farmNews(before, after) {
+  if (after.built > before.built) return `New on your farm: ${before.next.name}.`;
+  if (after.flowers > before.flowers) return `${after.flowers - before.flowers === 1 ? 'A new flower' : 'New flowers'} in the meadow around your farm.`;
+  return null;
+}
+
+function resultCard(level, { message, stars }, facts, total, news) {
   const next = levelAfter(level);
   const row = (key, text) => el(stars[key] ? 'li.earned' : 'li', {}, star(total[key]), text);
   return el('section.result', { 'aria-label': 'Result' },
     el('p', {}, message),
+    news ? el('p.farm-news', {}, icon('house'), el('span', {}, news, ' ', el('a', { href: '#/' }, 'See your farm'))) : null,
     el('ul.goals', {},
       row('clear', 'Solved'),
       row('short', stars.short ? `Short code: ${facts.statements} lines` : `Short code: you used ${facts.statements} lines, the goal is ${level.target}`),

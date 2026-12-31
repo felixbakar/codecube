@@ -1,4 +1,4 @@
-import { normalize } from './math.js';
+import { cross, normalize, subtract } from './math.js';
 
 const FLAT = [0, 0];
 const BEVEL = [-1, 0, 0, 1];
@@ -60,6 +60,36 @@ export class Shape {
       const b = ((i + 1) / sides) * Math.PI * 2;
       this.vertices.push(point(a, -1, radius), point(b, -1, radius), point(b, 1, radius), point(a, -1, radius), point(b, 1, radius), point(a, 1, radius));
       for (const end of [-1, 1]) this.vertices.push(point(0, end, 0, true), point(a, end, radius, true), point(b, end, radius, true));
+    }
+    return this;
+  }
+
+  /** One flat triangle. The normal follows from the order of the corners. */
+  triangle(a, b, c, { color, material = 0.3 }) {
+    const normal = normalize(cross(subtract(b, a), subtract(c, a)));
+    for (const p of [a, b, c]) this.vertices.push([...p, ...normal, ...color, material]);
+    return this;
+  }
+
+  quad(a, b, c, d, look) { return this.triangle(a, b, c, look).triangle(a, c, d, look); }
+
+  /** Rounded lump: tree tops, bushes, stones. */
+  blob(at, size, look) {
+    const s = Array.isArray(size) ? size : [size, size, size];
+    return this.box(at, s, { material: 0.2, ...look, radius: Math.min(...s) / 2, round: true });
+  }
+
+  /** Gable roof. `at` is the middle of the bottom, the ridge runs along x or z. */
+  gable([x, y, z], [w, h, d], { along = 'x', ends = null, ...look }) {
+    const X = w / 2, Z = d / 2;
+    const p = (a, b, c) => [x + a, y + b, z + c];
+    const gableLook = ends ? { ...look, ...ends } : look;
+    if (along === 'x') {
+      this.quad(p(-X, 0, Z), p(X, 0, Z), p(X, h, 0), p(-X, h, 0), look).quad(p(X, 0, -Z), p(-X, 0, -Z), p(-X, h, 0), p(X, h, 0), look);
+      this.triangle(p(X, 0, Z), p(X, 0, -Z), p(X, h, 0), gableLook).triangle(p(-X, 0, -Z), p(-X, 0, Z), p(-X, h, 0), gableLook);
+    } else {
+      this.quad(p(X, 0, Z), p(X, 0, -Z), p(0, h, -Z), p(0, h, Z), look).quad(p(-X, 0, -Z), p(-X, 0, Z), p(0, h, Z), p(0, h, -Z), look);
+      this.triangle(p(-X, 0, Z), p(X, 0, Z), p(0, h, Z), gableLook).triangle(p(X, 0, -Z), p(-X, 0, -Z), p(0, h, -Z), gableLook);
     }
     return this;
   }

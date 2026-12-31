@@ -21,7 +21,7 @@ const convert = (type, value) => {
  * animated. A plain loop over the generator runs the program instantly, which
  * is how the hidden test worlds are checked.
  */
-export function* execute(program, world, commands) {
+export function* execute(program, world, commands, constants = {}) {
   const functions = new Map(program.functions.map((fn) => [fn.name, fn]));
   const globals = new Map();
   let scopes = [globals];
@@ -35,7 +35,7 @@ export function* execute(program, world, commands) {
   };
   const snapshot = () => {
     const variables = {};
-    for (const scope of scopes) for (const [name, slot] of scope) variables[name] = slot.value;
+    for (const scope of scopes) for (const [name, slot] of scope) variables[name] = slot.isList ? [...slot.value] : slot.value;
     return variables;
   };
   const event = (line, action = null) => ({ line, variables: snapshot(), action });
@@ -59,8 +59,14 @@ export function* execute(program, world, commands) {
       case 'Literal': return node.value;
       case 'Name': {
         const slot = find(node.name);
+        if (!slot && node.name in constants) return constants[node.name];
         if (!slot || slot.value === undefined) throw new CodeError(node.line, msg.noValueYet(node.name), 'runtime');
         return slot.value;
+      }
+      case 'Element': {
+        const { list, index } = yield* locate(node);
+        if (list[index] === undefined) throw new CodeError(node.line, msg.noValueInList(node.name, index), 'runtime');
+        return list[index];
       }
       case 'Call': {
         tick(node.line);
@@ -68,7 +74,11 @@ export function* execute(program, world, commands) {
         for (const arg of node.args) args.push(yield* evaluate(arg));
         if (functions.has(node.name)) return yield* callFunction(node, args);
         const command = commands[node.name];
-        if (command.read) return command.read(world);
+        if (command.read) {
+          const value = command.read(world, (message, kind = 'runtime') => { throw new CodeError(node.line, message, kind); });
+          if (command.show) yield event(node.line, command.show(value, world));
+          return value;
+        }
         const action = command.run(world, args, (message, kind = 'runtime') => { throw new CodeError(node.line, message, kind); });
         yield event(node.line, action);
         return 0;
@@ -80,6 +90,14 @@ export function* execute(program, world, commands) {
       case 'Binary': return yield* binary(node);
       default: throw new Error(`Unknown expression ${node.type}`);
     }
+  }
+
+  /** Finds the list and checks that the index is inside it. */
+  function* locate(node) {
+    const index = Math.trunc(Number(yield* evaluate(node.index)));
+    const list = find(node.name).value;
+    if (index < 0 || index >= list.length) throw new CodeError(node.line, msg.outsideList(node.name, index, list.length), 'runtime');
+    return { list, index };
   }
 
   function* binary(node) {
@@ -138,10 +156,25 @@ export function* execute(program, world, commands) {
         yield event(node.line);
         return null;
       }
+      case 'DeclareList': {
+        const values = [];
+        for (const value of node.values ?? []) values.push(convert(node.varType, yield* evaluate(value)));
+        const size = node.size ? Math.trunc(Number(yield* evaluate(node.size))) : values.length;
+        if (size < 1 || size > 1000) throw new CodeError(node.line, msg.badListSize(node.name), 'runtime');
+        if (values.length > size) throw new CodeError(node.line, msg.tooManyValues(node.name, size), 'runtime');
+        // Like in C++, missing values become 0 when some are given, and are unknown when none are.
+        const value = Array.from({ length: size }, (_, i) => values[i] ?? (node.values ? 0 : undefined));
+        scopes[scopes.length - 1].set(node.name, { type: node.varType, isList: true, value });
+        yield event(node.line);
+        return null;
+      }
       case 'Assign': {
         const value = yield* evaluate(node.value);
-        const slot = find(node.name);
-        slot.value = convert(slot.type, value);
+        const slot = find(node.target.name);
+        if (node.target.type === 'Element') {
+          const { list, index } = yield* locate(node.target);
+          list[index] = convert(slot.type, value);
+        } else slot.value = convert(slot.type, value);
         yield event(node.line);
         return null;
       }

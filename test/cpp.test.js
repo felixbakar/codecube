@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compile, execute, measure, CodeError } from '../src/cpp/index.js';
 
+const constants = { RED: 1, BLUE: 3 };
+
 /** A tiny command set, so these tests do not depend on the game. */
 const commands = {
   forward: { params: [], returns: 'void', run: () => 'forward' },
@@ -12,7 +14,7 @@ const commands = {
 
 function run(code) {
   const world = { out: [] };
-  for (const _ of execute(compile(code, commands), world, commands));
+  for (const _ of execute(compile(code, commands, constants), world, commands, constants));
   return world.out;
 }
 
@@ -34,6 +36,14 @@ const results = [
   ['main', '#include <iostream>\nvoid go() { report(1); }\nint main() { go(); return 0; }', [1]],
   ['comments', '// hi\nreport(1); /* two\nlines */ report(2);', [1, 2]],
   ['long dash from a phone keyboard', 'int x = 2; x—; report(x);', [1]],
+  ['list with values', 'int a[3] = {5, 6, 7}; report(a[0] + a[2]);', [12]],
+  ['list without a size', 'int a[] = {4, 5}; for (int i = 0; i < 2; i++) report(a[i]);', [4, 5]],
+  ['write to a list', 'int a[3]; for (int i = 0; i < 3; i++) { a[i] = i * i; } a[1] += 10; a[2]++; report(a[1]); report(a[2]);', [11, 5]],
+  ['short list is filled with zeros', 'int a[3] = {9}; report(a[2]);', [0]],
+  ['list index from another list', 'int a[2] = {1, 0}; int b[2] = {7, 8}; report(b[a[0]]);', [8]],
+  ['constants from the game', 'if (BLUE != RED) { report(BLUE); }', [3]],
+  ['const', 'const int size = 2; int a[size] = {3, 4}; report(a[size - 1]);', [4]],
+  ['prefix increment', 'int x = 1; ++x; report(x);', [2]],
   ['logic stops early', 'if (false && 1 / 0 == 1) { report(1); } if (true || 1 / 0 == 1) { report(2); }', [2]],
 ];
 for (const [name, code, expected] of results) test(name, () => assert.deepEqual(run(code), expected));
@@ -71,6 +81,18 @@ const mistakes = [
   ['break;', 1, /inside a loop/],
   ['else { forward(); }', 1, /right after an if/],
   ['forward();\npickup();', 2, /Did you mean pickUp/],
+  ['int a[3];\nreport(a);', 2, /is a list/],
+  ['int a = 3;\nreport(a[0]);', 2, /not a list/],
+  ['int a[2] = {1, 2, 3};', 1, /room for 2 values/],
+  ['int a[] ;', 1, /needs a size/],
+  ['int a[3] = 5;', 1, /inside braces/],
+  ['int a[3;', 1, /bracket/],
+  ['const int x = 1;\nx = 2;', 2, /is const/],
+  ['const int x;', 1, /needs its value/],
+  ['RED = 2;', 1, /is const/],
+  ['int RED = 2;', 1, /already uses/],
+  ['if (Red == 1) { forward(); }', 1, /Did you mean RED/],
+  ['3 = 4;', 1, /only a variable/],
 ];
 for (const [code, line, pattern] of mistakes) {
   test(`mistake: ${JSON.stringify(code)}`, () => {
@@ -88,6 +110,9 @@ test('runtime errors', () => {
   const kind = (code) => { try { run(code); return 'none'; } catch (error) { return error.kind; } };
   assert.equal(kind('while (true) { }'), 'endless');
   assert.equal(kind('int x; report(x);'), 'runtime');
+  assert.equal(kind('int a[3]; report(a[0]);'), 'runtime');
+  assert.equal(kind('int a[3] = {1, 2, 3}; report(a[3]);'), 'runtime');
+  assert.equal(kind('int a[3] = {1, 2, 3}; a[-1] = 2;'), 'runtime');
   assert.equal(kind('int z = 0; report(1 / z);'), 'runtime');
   assert.equal(kind('void f() { f(); } f();'), 'runtime');
 });

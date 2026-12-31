@@ -56,4 +56,74 @@ for (int r = 0; r < 4; r++) {
   }
 }
 report(count);`,
+
+  // Groundwork
+  dig: loop(3, 'dig();\nback();'),
+  'four-sides': loop(4, 'build();\nleft();'),
+  wall: loop(5, 'left();\nbuild();\nright();\nforward();'),
+  nested: loop(4, 'left();\nfor (int j = 0; j < 3; j++) {\n  build();\n}\nright();\nforward();'),
+  stairs: loop(4, 'left();\nfor (int j = 0; j <= i; j++) {\n  build();\n}\nright();\nforward();'),
+  list: `int heights[5] = {2, 0, 3, 1, 2};\n${loop(5, 'left();\nfor (int j = 0; j < heights[i]; j++) {\n  build();\n}\nright();\nforward();')}`,
+  'read-blueprint': loop(5, 'left();\nint h = blueprint();\nfor (int j = 0; j < h; j++) {\n  build();\n}\nright();\nforward();'),
+  'level-ground': loop(5, 'left();\nwhile (heightAhead() < 2) {\n  build();\n}\nwhile (heightAhead() > 2) {\n  dig();\n}\nright();\nforward();'),
+  'fix-site': `int heights[4] = {1, 3, 2, 4};\n${loop(4, 'left();\nfor (int j = 0; j < heights[i]; j++) {\n  build();\n}\nright();\nforward();')}`,
+  'exam-3': `int count = 0;
+void work() {
+  int h = blueprint();
+  if (h < 0) {
+    dig();
+  }
+  for (int j = 0; j < h; j++) {
+    build();
+    count++;
+  }
+}
+${loop(5, 'left();\nwork();\nright();\nright();\nwork();\nleft();\nforward();')}
+report(count);`,
+
+  // Air mail
+  'take-off': `up();\n${loop(5, 'forward();')}\ndown();`,
+  rooftop: `${loop(3, 'up();')}\n${loop(4, 'forward();')}`,
+  skyline: `${loop(5, 'while (heightAhead() > height()) {\n  up();\n}\nforward();')}\nwhile (height() > 0) {\n  down();\n}`,
+  'roof-parcels': 'while (!onPad()) {\n  while (heightAhead() > height()) {\n    up();\n  }\n  forward();\n  while (!landed()) {\n    down();\n  }\n  if (boxHere()) {\n    pickUp();\n  }\n}',
+  deliver: 'forward();\npickUp();\nup();\nup();\nforward();\nforward();\ndrop();',
+  'find-roof': 'forward();\npickUp();\nup();\nup();\nleft();\nwhile (colorAhead() != scan()) {\n  right();\n  forward();\n  left();\n}\ndrop();',
+  and: `up();\n${loop(5, 'forward();\nif (boxHere() && scan() != RED) {\n  pickUp();\n}')}`,
+  tallest: `int best = 0;\n${loop(5, 'left();\nif (heightAhead() > best) {\n  best = heightAhead();\n}\nright();\nforward();')}\nreport(best);`,
+  'fix-flight': `up();\n${loop(5, 'while (heightAhead() > height()) {\n  up();\n}\nforward();')}\nwhile (!landed()) {\n  down();\n}`,
+  'exam-4': `int best = 0;
+int place = 0;
+${loop(5, 'left();\nif (heightAhead() > best) {\n  best = heightAhead();\n  place = i;\n}\nright();\nforward();')}
+for (int i = 5; i > place; i--) {
+  back();
+}
+left();
+while (height() < best) {
+  up();
+}
+drop();`,
+
+  // The greenhouse
+  'first-plant': `${loop(3, 'forward();')}\nwater(40);`,
+  thirsty: loop(5, 'left();\nif (readSoil() < 40) {\n  water(40);\n}\nright();\nforward();'),
+  'else-if': loop(5, 'left();\nif (readSoil() < 20) {\n  water(50);\n} else if (readSoil() < 40) {\n  water(30);\n}\nright();\nforward();'),
+  exact: loop(5, 'left();\nwater(60 - readSoil());\nright();\nforward();'),
+  'watering-plan': `int plan[5] = {20, 35, 10, 40, 25};\n${loop(5, 'left();\nwater(plan[i]);\nright();\nforward();')}`,
+  average: `int sum = 0;\n${loop(5, 'left();\nsum += readSoil();\nright();\nforward();')}\nreport(sum / 5);`,
+  'both-sides': `void care() {\n  if (readSoil() < 40) {\n    water(40);\n  }\n}\n${loop(5, 'left();\ncare();\nright();\nright();\ncare();\nleft();\nforward();')}`,
+  'fix-garden': `int soil[5];\nint sum = 0;\n${loop(5, 'left();\nsoil[i] = readSoil();\nsum += soil[i];\nright();\nforward();')}\nreport(sum / 5);`,
+  'exam-5': `int soil[5];
+int sum = 0;
+int count = 0;
+${loop(5, 'left();\nsoil[i] = readSoil();\nsum += soil[i];\nright();\nforward();')}
+for (int i = 4; i >= 0; i--) {
+  back();
+  left();
+  if (soil[i] < sum / 5) {
+    water(20);
+    count++;
+  }
+  right();
+}
+report(count);`,
 };

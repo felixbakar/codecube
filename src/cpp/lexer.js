@@ -2,7 +2,7 @@ import { CodeError } from './errors.js';
 import { msg } from './messages.js';
 
 export const TYPES = ['int', 'bool', 'float', 'double', 'long', 'void', 'auto'];
-export const KEYWORDS = ['for', 'while', 'if', 'else', 'return', 'break', 'continue'];
+export const KEYWORDS = ['for', 'while', 'if', 'else', 'return', 'break', 'continue', 'const'];
 
 const TOKEN = new RegExp([
   '(\\n)',                                                  // 1 newline
@@ -11,7 +11,7 @@ const TOKEN = new RegExp([
   '(/\\*[\\s\\S]*?\\*/)',                                   // 3 block comment
   '(\\d+\\.\\d+|\\d+)',                                     // 4 number
   '([A-Za-zÅÄÖåäö_][A-Za-zÅÄÖåäö_0-9]*)',                   // 5 word
-  '(\\+\\+|--|\\+=|-=|\\*=|/=|%=|==|!=|<=|>=|&&|\\|\\||[-+*/%<>=!(){};,])', // 6 symbol
+  '(\\+\\+|--|\\+=|-=|\\*=|/=|%=|==|!=|<=|>=|&&|\\|\\||[-+*/%<>=!(){}\\[\\];,])', // 6 symbol
   '([\\s\\S])',                                             // 7 anything else
 ].join('|'), 'g');
 

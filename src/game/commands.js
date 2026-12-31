@@ -1,70 +1,214 @@
-import { ahead, boxAt, isOnPad } from './world.js';
+import { COLORS, colorName } from './colors.js';
+import { ahead, blockAt, boxAt, changeHeight, heightAt, isInside, isLanded, isOnPad, MAX_ALTITUDE, MAX_BLOCKS, MAX_DEPTH, plannedHeightAt, plantAt } from './world.js';
+
+/** Ready-made numbers the player can use in C++, like RED. */
+export const constants = COLORS;
+
+const BLOCKED = {
+  edge: 'crash! The way is blocked.',
+  wall: 'crash! The way is blocked.',
+  plant: 'crash! Mind the plants. They can\'t be driven over.',
+  block: 'crash! There are blocks in the way.',
+  hole: 'crash! The cube almost fell into the hole.',
+};
+
+function drive(world, steps, fail) {
+  const next = ahead(world, steps);
+  if (next.blocker) fail(BLOCKED[next.blocker], 'crash');
+  world.x = next.x;
+  world.y = next.y;
+  return steps > 0 ? 'forward' : 'back';
+}
+
+function turn(world, by) {
+  world.dir = (world.dir + by + 4) % 4;
+  world.angle += by * 90;
+  return 'turn';
+}
+
+/** The ground in front, if it can be changed. */
+function groundAhead(world, fail) {
+  const { x, y, blocker } = ahead(world);
+  if (!isInside(x, y) || blocker === 'wall' || blocker === 'plant') fail('there is no free ground in front of the cube.');
+  if (boxAt(world, x, y)) fail('there is a parcel in the way.');
+  if (world.pad?.x === x && world.pad?.y === y) fail('the charging pad has to stay where it is.');
+  return { x, y, height: heightAt(world, x, y) };
+}
+
+/** The parcel scan() looks at: the one in the cell, or the top one the cube carries. */
+const parcelToScan = (world) => boxAt(world, world.x, world.y) ?? world.carried.at(-1) ?? null;
 
 /**
  * Everything the player can call from C++.
  *
  * To add a command:
  *   1. Add an entry here.
- *      - `read(world)` returns a value and does not move anything (a sensor).
+ *      - `read(world, fail)` returns a value and does not move anything (a sensor).
+ *        `show(value)` is optional and returns an animation, so the player sees the reading.
  *      - `run(world, args, fail)` changes the world and returns the name of the
  *        animation to play, or { name, …data }.
  *   2. If it returns a new animation name, add it in src/scene/animations.js.
- *   3. Describe it in `help`. The help screen reads it from here.
+ *   3. Describe it in `help` and pick a `group`. The help screen reads them from here.
  */
 export const commands = {
-  forward: {
-    params: [], returns: 'void', help: 'Drives one cell forward.',
-    run(world, args, fail) {
-      const target = ahead(world);
-      if (!target.free) fail('crash! The way is blocked, so the cube can\'t drive forward.', 'crash');
-      world.x = target.x;
-      world.y = target.y;
-      return 'forward';
-    },
+  // --- Moving ---------------------------------------------------------------------
+  forward: { params: [], returns: 'void', group: 'Moving', help: 'Moves one cell forward.', run: (world, args, fail) => drive(world, 1, fail) },
+  back: { params: [], returns: 'void', group: 'Moving', help: 'Moves one cell backwards, without turning around.', run: (world, args, fail) => drive(world, -1, fail) },
+  left: { params: [], returns: 'void', group: 'Moving', help: 'Turns a quarter turn to the left on the spot.', run: (world) => turn(world, -1) },
+  right: { params: [], returns: 'void', group: 'Moving', help: 'Turns a quarter turn to the right on the spot.', run: (world) => turn(world, 1) },
+  wallAhead: {
+    params: [], returns: 'bool', group: 'Moving', help: 'Answers true if the way ahead is blocked, otherwise false.',
+    read: (world) => ahead(world).blocker !== null,
   },
-  left: {
-    params: [], returns: 'void', help: 'Turns a quarter turn to the left on the spot.',
-    run(world) {
-      world.dir = (world.dir + 3) % 4;
-      world.angle -= 90;
-      return 'turn';
-    },
+  onPad: {
+    params: [], returns: 'bool', group: 'Moving', help: 'Answers true if the cube is on the charging pad, otherwise false.',
+    read: (world) => isOnPad(world),
   },
-  right: {
-    params: [], returns: 'void', help: 'Turns a quarter turn to the right on the spot.',
-    run(world) {
-      world.dir = (world.dir + 1) % 4;
-      world.angle += 90;
-      return 'turn';
-    },
-  },
+
+  // --- Parcels ----------------------------------------------------------------------
   pickUp: {
-    params: [], returns: 'void', help: 'Picks up the parcel in the cube\'s cell.',
+    params: [], returns: 'void', group: 'Parcels', help: 'Picks up the parcel in the cube\'s cell and puts it on top of the stack.',
     run(world, args, fail) {
       const box = boxAt(world, world.x, world.y);
       if (!box) fail('there is no parcel to pick up here.');
-      if (box.red) fail('red parcels have to stay. The cube may only take the brown ones.');
+      if (!isLanded(world)) fail('the cube has to land before it can pick up the parcel.');
+      if (box.stays) fail('red parcels have to stay. The cube may only take the brown ones.');
       world.boxes.splice(world.boxes.indexOf(box), 1);
+      world.carried.push({ color: box.color });
       return 'pickUp';
     },
   },
+  drop: {
+    params: [], returns: 'void', group: 'Parcels', help: 'Puts the top parcel in the cell in front, on the ground or on a roof.',
+    run(world, args, fail) {
+      if (!world.carried.length) fail('the cube has nothing to drop.');
+      const { x, y, blocker } = ahead(world);
+      if (blocker === 'block') fail('the roof is higher than the cube. Fly up first.');
+      if (blocker || boxAt(world, x, y)) fail('there is no room for a parcel in front of the cube.');
+      const { color } = world.carried.at(-1);
+      const roof = blockAt(world, x, y)?.color ?? null;
+      if (roof !== null && roof !== color) fail(`that is the ${colorName(roof)} roof, but the parcel is ${colorName(color)}.`);
+      world.carried.pop();
+      if (roof === null) world.boxes.push({ x, y, color, stays: false });
+      return { name: 'drop', x, y, surface: Math.max(heightAt(world, x, y), 0), delivered: roof !== null };
+    },
+  },
+  boxHere: {
+    params: [], returns: 'bool', group: 'Parcels', help: 'Answers true if there is a parcel in the cube\'s cell, otherwise false.',
+    read: (world) => Boolean(boxAt(world, world.x, world.y)),
+  },
+  scan: {
+    params: [], returns: 'int', group: 'Parcels',
+    help: 'Reads the color of the parcel in the cube\'s cell, or of the top one it carries. Answers BROWN, RED, GREEN or BLUE.',
+    read(world, fail) {
+      const parcel = parcelToScan(world);
+      if (!parcel) fail('there is no parcel to scan. Check with boxHere() first.');
+      return parcel.color;
+    },
+    show: (color) => ({ name: 'showColor', color }),
+  },
+  colorAhead: {
+    params: [], returns: 'int', group: 'Parcels', help: 'Reads the color of the roof in front of the cube. Answers BROWN if it has no color.',
+    read(world) { const { x, y } = ahead(world); return blockAt(world, x, y)?.color ?? COLORS.BROWN; },
+    show: (color) => ({ name: 'showColor', color }),
+  },
+  carrying: {
+    params: [], returns: 'int', group: 'Parcels', help: 'Answers how many parcels the cube carries.',
+    read: (world) => world.carried.length,
+  },
+
+  // --- Building ---------------------------------------------------------------------
+  build: {
+    params: [], returns: 'void', group: 'Building', help: 'Puts a block in front of the cube, on top of the ones already there. It also fills holes.',
+    run(world, args, fail) {
+      const { x, y, height } = groundAhead(world, fail);
+      if (height >= MAX_BLOCKS) fail(`the cube can't reach higher than ${MAX_BLOCKS} blocks.`);
+      changeHeight(world, x, y, 1);
+      return { name: 'build', x, y, height: height + 1 };
+    },
+  },
+  dig: {
+    params: [], returns: 'void', group: 'Building', help: 'Digs away one layer in front of the cube: the top block, or the ground.',
+    run(world, args, fail) {
+      const { x, y, height } = groundAhead(world, fail);
+      if (height <= -MAX_DEPTH) fail('there is solid rock down there, so the cube can\'t dig deeper.');
+      changeHeight(world, x, y, -1);
+      return { name: 'dig', x, y, height: height - 1 };
+    },
+  },
+  heightAhead: {
+    params: [], returns: 'int', group: 'Building', help: 'Answers how many blocks high it is in front of the cube. Flat ground is 0 and a hole is less than 0.',
+    read(world) { const { x, y } = ahead(world); return heightAt(world, x, y); },
+    show: (value) => ({ name: 'showNumber', value }),
+  },
+  blueprint: {
+    params: [], returns: 'int', group: 'Building', help: 'Answers how high the blueprint wants the cell in front of the cube to be.',
+    read(world) { const { x, y } = ahead(world); return plannedHeightAt(world, x, y); },
+    show: (value) => ({ name: 'showNumber', value }),
+  },
+
+  // --- Flying -----------------------------------------------------------------------
+  up: {
+    params: [], returns: 'void', group: 'Flying', help: 'Flies up one block. The cube passes over everything that isn\'t higher than itself.',
+    run(world, args, fail) {
+      if (world.lift === 0) fail('the battery has no power left for climbing.');
+      if (world.altitude >= MAX_ALTITUDE) fail('the cube can\'t fly higher than this.');
+      if (world.lift !== null) world.lift--;
+      world.altitude++;
+      return 'rise';
+    },
+  },
+  down: {
+    params: [], returns: 'void', group: 'Flying', help: 'Flies down one block.',
+    run(world, args, fail) {
+      if (isLanded(world)) fail('the cube is already standing on something.', 'crash');
+      world.altitude--;
+      return 'rise';
+    },
+  },
+  height: {
+    params: [], returns: 'int', group: 'Flying', help: 'Answers how high up the cube is. On the ground it is 0.',
+    read: (world) => world.altitude,
+  },
+  landed: {
+    params: [], returns: 'bool', group: 'Flying', help: 'Answers true if the cube stands on the ground or on a roof, and false if it hovers.',
+    read: (world) => isLanded(world),
+  },
+
+  // --- Growing ----------------------------------------------------------------------
+  readSoil: {
+    params: [], returns: 'int', group: 'Growing', help: 'Measures how moist the soil is in the pot in front of the cube, from 0 to 100.',
+    read(world, fail) {
+      const { x, y } = ahead(world);
+      const plant = plantAt(world, x, y);
+      if (!plant) fail('there is no plant in front of the cube to measure.');
+      return plant.soil;
+    },
+    show: (value) => ({ name: 'showNumber', value }),
+  },
+  water: {
+    params: ['int'], returns: 'void', group: 'Growing', help: 'Waters the plant in front of the cube. The number is added to the moisture in the soil.',
+    run(world, [value], fail) {
+      const amount = Math.trunc(Number(value));
+      const { x, y } = ahead(world);
+      const plant = plantAt(world, x, y);
+      if (!plant) fail('there is no plant in front of the cube to water.');
+      if (amount <= 0) fail(`water(${amount}) gives no water. The number has to be more than 0.`);
+      if (world.tank === 0) fail('the water tank is empty.');
+      if (plant.soil + amount > 100) fail(`the pot is flooding. The soil was at ${plant.soil}, and ${amount} more is over 100.`);
+      if (world.tank !== null) world.tank--;
+      plant.soil += amount;
+      plant.watered = true;
+      return { name: 'water', x, y };
+    },
+  },
+
+  // --- Reporting --------------------------------------------------------------------
   report: {
-    params: ['int'], returns: 'void', help: 'Shows a number on the cube\'s screen and sends it to the office.',
+    params: ['int'], returns: 'void', group: 'Reporting', help: 'Shows a number on the cube\'s screen and sends it to the office.',
     run(world, [value]) {
       world.reported = Math.trunc(Number(value));
       return { name: 'report', value: world.reported };
     },
-  },
-  boxHere: {
-    params: [], returns: 'bool', help: 'Answers true if there is a parcel in the cube\'s cell, otherwise false.',
-    read: (world) => Boolean(boxAt(world, world.x, world.y)),
-  },
-  wallAhead: {
-    params: [], returns: 'bool', help: 'Answers true if the way ahead is blocked, otherwise false.',
-    read: (world) => !ahead(world).free,
-  },
-  onPad: {
-    params: [], returns: 'bool', help: 'Answers true if the cube is on the charging pad, otherwise false.',
-    read: (world) => isOnPad(world),
   },
 };

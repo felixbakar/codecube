@@ -80,6 +80,7 @@ export function parse(source) {
       if (!isPlainName()) fail(token.line, msg.unexpected(token.value));
       i++;
       if (is('(')) return call(token);
+      if (is('[')) return element(token);
       return { type: 'Name', name: token.value, line: token.line, order: i - 1 };
     }
     if ([';', ')', ','].includes(token.value)) fail(previousLine(), msg.missingBefore(token.value));
@@ -96,47 +97,81 @@ export function parse(source) {
     return node;
   }
 
+  /** One value in a list: name[index]. */
+  function element(nameToken) {
+    i++;
+    const index = expression();
+    expect(']', msg.missingCloseBracket());
+    return { type: 'Element', name: nameToken.value, index, line: nameToken.line };
+  }
+
   // --- Statements ------------------------------------------------------------
   function declaration() {
+    const isConst = is('const');
+    if (isConst) i++;
+    if (!isType()) fail(previousLine(), msg.constNeedsType());
     const typeToken = tokens[i++];
     if (typeToken.value === 'void') fail(typeToken.line, msg.voidVariable());
     const list = [];
     do {
       if (!isPlainName()) fail(typeToken.line, msg.variableNeedsName(typeToken.value));
       const name = tokens[i++];
+      if (is('[')) { list.push(listDeclaration(typeToken, name, isConst)); continue; }
       let value = null;
       if (is('=')) { i++; value = expression(); }
-      list.push({ type: 'Declare', varType: typeToken.value, name: name.value, value, line: name.line });
+      if (isConst && !value) fail(name.line, msg.constNeedsValue(name.value));
+      list.push({ type: 'Declare', varType: typeToken.value, name: name.value, value, isConst, line: name.line });
     } while (is(',') && ++i);
     return list.length === 1 ? list[0] : { type: 'Group', body: list, line: typeToken.line };
   }
 
-  const nameNode = (token) => ({ type: 'Name', name: token.value, line: token.line, order: i });
-  const step = (token, sign) => ({
-    type: 'Assign', name: token.value, line: token.line,
-    value: { type: 'Binary', op: sign, left: nameNode(token), right: { type: 'Literal', value: 1, valueType: 'int', line: token.line }, line: token.line },
+  /** int list[5]; or int list[] = {1, 2, 3}; */
+  function listDeclaration(typeToken, name, isConst) {
+    i++;
+    const size = is(']') ? null : expression();
+    expect(']', msg.missingCloseBracket());
+    let values = null;
+    if (is('=')) {
+      i++;
+      if (!is('{')) fail(name.line, msg.arrayNeedsBraces(name.value));
+      i++;
+      values = [];
+      while (at() && !is('}')) {
+        values.push(expression());
+        if (is(',')) i++;
+        else if (!is('}')) fail(previousLine(), msg.missingCloseBrace());
+      }
+      expect('}', msg.missingCloseBrace());
+    }
+    if (!size && !values) fail(name.line, msg.arrayNeedsSize(name.value));
+    return { type: 'DeclareList', varType: typeToken.value, name: name.value, size, values, isConst, line: name.line };
+  }
+
+  const change = (target, op, right) => ({
+    type: 'Assign', target, line: target.line,
+    value: op === '=' ? right : { type: 'Binary', op: op[0], left: target, right, line: target.line },
   });
+  const one = (atLine) => ({ type: 'Literal', value: 1, valueType: 'int', line: atLine });
+  const isTarget = (node) => node.type === 'Name' || node.type === 'Element';
 
   /** A declaration, assignment or expression, without the ending semicolon. */
   function simple() {
-    if (isType()) return declaration();
-    if ((is('++') || is('--')) && isPlainName(1)) {
-      const sign = at().value[0];
-      i += 2;
-      return step(tokens[i - 1], sign);
+    if (isType() || is('const')) return declaration();
+    const startLine = line();
+    if (is('++') || is('--')) {
+      const op = tokens[i++].value;
+      const target = unary();
+      if (!isTarget(target)) fail(startLine, msg.cannotChange());
+      return change(target, op, one(startLine));
     }
-    if (isPlainName() && at(1)?.type === 'symbol') {
-      const token = at();
-      const op = at(1).value;
-      if (op === '++' || op === '--') { i += 2; return step(token, op[0]); }
-      if (ASSIGN.includes(op)) {
-        i += 2;
-        let value = expression();
-        if (op !== '=') value = { type: 'Binary', op: op[0], left: nameNode(token), right: value, line: token.line };
-        return { type: 'Assign', name: token.value, value, line: token.line };
-      }
+    const value = expression();
+    const op = at()?.type === 'symbol' ? at().value : null;
+    if (op === '++' || op === '--' || ASSIGN.includes(op)) {
+      if (!isTarget(value)) fail(startLine, msg.cannotChange());
+      i++;
+      return change(value, op, op === '++' || op === '--' ? one(startLine) : expression());
     }
-    return { type: 'Expression', value: expression(), line: line() };
+    return { type: 'Expression', value, line: startLine };
   }
 
   function condition(word) {

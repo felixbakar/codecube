@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compile, measure, CodeError } from '../src/cpp/index.js';
 import { chapters, levels } from '../src/levels/index.js';
-import { commands } from '../src/game/commands.js';
+import { commands, constants } from '../src/game/commands.js';
 import { createRandom } from '../src/game/random.js';
 import { createWorld, isInside } from '../src/game/world.js';
 import { judge, runInstantly, NEEDS } from '../src/game/rules.js';
 import { solutions } from './solutions.js';
 
 function play(level, code, seed = 99) {
-  const program = compile(code, commands);
+  const program = compile(code, commands, constants);
   const { world, error } = runInstantly(program, createWorld(level.layout, createRandom(seed)));
   if (error) return { cleared: false, message: `Line ${error.line}: ${error.message}` };
   return judge({ program, facts: measure(program), world, level, usedHelp: false });
@@ -33,17 +33,19 @@ for (const level of levels) {
 
     for (let seed = 1; seed <= 40; seed++) {
       const world = createWorld(level.layout, createRandom(seed));
-      const things = [...world.boxes, ...world.walls];
+      const things = [...world.walls, ...world.plants, ...world.blocks];
       const cells = things.map((t) => `${t.x},${t.y}`);
       assert.equal(new Set(cells).size, cells.length, 'two things in the same cell');
-      for (const t of [...things, world, world.pad ?? world]) assert.ok(isInside(t.x, t.y), 'outside the grid');
-      assert.ok(!cells.includes(`${world.x},${world.y}`), 'the cube starts on something');
+      assert.equal(new Set(world.boxes.map((b) => `${b.x},${b.y}`)).size, world.boxes.length, 'two parcels in the same cell');
+      for (const t of [...things, ...world.boxes, ...world.blueprint, world, world.pad ?? world]) assert.ok(isInside(t.x, t.y), 'outside the grid');
+      assert.ok(![...cells, ...world.boxes.map((b) => `${b.x},${b.y}`)].includes(`${world.x},${world.y}`), 'the cube starts on something');
+      if (!world.blocks.length) for (const b of world.boxes) assert.ok(!cells.includes(`${b.x},${b.y}`), 'a parcel inside an obstacle');
     }
 
     assert.ok(solutions[level.id], 'needs a solution in test/solutions.js');
     const result = play(level, solutions[level.id]);
     assert.ok(result.cleared, result.message);
-    assert.ok(result.stars.short, `the solution uses ${measure(compile(solutions[level.id], commands)).statements} statements, target is ${level.target}`);
+    assert.ok(result.stars.short, `the solution uses ${measure(compile(solutions[level.id], commands, constants)).statements} statements, target is ${level.target}`);
     assert.ok(result.stars.hand);
 
     let start;

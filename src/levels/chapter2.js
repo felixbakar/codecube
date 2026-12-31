@@ -10,6 +10,8 @@ export default {
   id: 'own-tools',
   title: 'Your own tools',
   about: 'Variables and functions',
+  theme: 'warehouse',
+  picture: 'stage-2.webp',
   levels: [
     {
       id: 'variable',

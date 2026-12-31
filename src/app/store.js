@@ -3,23 +3,27 @@
  *   progress  { [levelId]: { clear, short, hand } }
  *   drafts    { [levelId]: { code, help } }
  *   settings  { sound, speed, quality }
- *   free      { layout, code }
+ *   free      { layout, code, theme }
+ *   farm      { seen }  how many parts of the farm the player has watched being built
  *
  * SAVE_VERSION is written to backups. When the format changes, raise it and add
  * a step to `migrate`. Never drop data a player already has.
  */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 const EMPTY = {
   progress: {},
   drafts: {},
   settings: { sound: true, speed: 1, quality: 'auto', autoQuality: 0 },
   free: null,
+  farm: { seen: 0 },
 };
 const KEYS = Object.keys(EMPTY);
 
+/** Brings older data up to date, both from this device and from a backup. Must be safe to run twice. */
 function migrate(data) {
-  // Version 1 is the first one, so there is nothing to convert yet.
+  // 2: the free floor got more places than the warehouse.
+  if (data.free && !data.free.theme) data.free = { ...data.free, theme: 'warehouse' };
   return data;
 }
 
@@ -35,6 +39,7 @@ export class Store {
       if (saved === undefined || saved === null) continue;
       this.data[key] = key === 'free' ? saved : { ...EMPTY[key], ...saved };
     }
+    migrate(this.data);
     return this;
   }
 
@@ -84,6 +89,12 @@ export class Store {
     return this.#save('free');
   }
 
+  get farmSeen() { return this.data.farm.seen; }
+  sawFarm(seen) {
+    this.data.farm = { seen };
+    return this.#save('farm');
+  }
+
   // --- Backup ---------------------------------------------------------------------
   toBackup() {
     return JSON.stringify({ app: 'codecube', version: SAVE_VERSION, savedAt: new Date().toISOString(), ...this.data }, null, 2);
@@ -105,6 +116,8 @@ export class Store {
   async clearProgress() {
     this.data.progress = {};
     this.data.drafts = {};
+    this.data.farm = { seen: 0 };
+    await this.#save('farm');
     await this.#save('progress');
     await this.#save('drafts');
   }

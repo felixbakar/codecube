@@ -1,10 +1,12 @@
 import { COLOR, SURFACE } from '../materials.js';
-import { addLogo } from './logo.js';
-import { addPallet } from './obstacles.js';
-import { addParcel } from './parcel.js';
+import { brickBlock } from '../models/blocks.js';
+import { addLogo } from '../models/logo.js';
+import { addLowStack, addPallet, addRack } from '../models/obstacles.js';
+import { addParcel } from '../models/parcel.js';
+import { FLOOR } from './floors.js';
 
-/** The warehouse around the 6 × 4 cells: back wall, doors, guard rails and stacked pallets. */
-export function hall(shape) {
+/** Back wall, doors, guard rails and stacked pallets. */
+function surroundings(shape) {
   shape.box([2.5, 2.4, -1.5], [16, 5, 0.1], { color: [0.80, 0.83, 0.86], material: SURFACE.WALL_PANEL });
   shape.box([2.5, 0.12, -1.44], [16, 0.24, 0.04], { color: [0.30, 0.34, 0.40] });
 
@@ -38,3 +40,15 @@ export function hall(shape) {
     shape.box([x, 0.008, z], [0.13, 0.016, 0.13], { color: COLOR.dark, material: 0.4, radius: 0.004 });
   }
 }
+
+export const warehouse = {
+  surroundings,
+  rack: addRack,
+  low: addLowStack,
+  block: brickBlock,
+  setting: {
+    light: { sun: [2.5, 2.36, 2.15], sky: [0.42, 0.46, 0.53], ground: [0.22, 0.21, 0.20] },
+    floor: { kind: FLOOR.CONCRETE, dark: [0.43, 0.44, 0.455], light: [0.60, 0.60, 0.595], mirror: true },
+    sky: [0.45, 0.47, 0.50],
+  },
+};

@@ -1,84 +1,113 @@
 import { el, icon } from '../app/dom.js';
-import { createWorld } from '../game/world.js';
+import { COLORS } from '../game/colors.js';
+import { createWorld, MAX_BLOCKS } from '../game/world.js';
 import { Workbench } from './workbench.js';
 
+const { RED, GREEN, BLUE } = COLORS;
+const same = (x, y) => (cell) => Boolean(cell) && cell[0] === x && cell[1] === y;
+
+/**
+ * What can be placed. `list` is where it goes in the layout. `next(cell)` gives
+ * the new cell each time it is tapped, or null to take it away.
+ */
+const toggle = (...extra) => (cell, x, y) => (cell ? null : [x, y, ...extra]);
 const TOOLS = [
-  { id: 'boxes', label: 'Parcel' },
-  { id: 'red', label: 'Red parcel' },
-  { id: 'racks', label: 'Rack' },
-  { id: 'low', label: 'Pallet' },
+  { id: 'parcel', label: 'Parcel', list: 'boxes', next: toggle() },
+  { id: 'green', label: 'Green parcel', list: 'boxes', next: toggle(GREEN) },
+  { id: 'blue', label: 'Blue parcel', list: 'boxes', next: toggle(BLUE) },
+  { id: 'red', label: 'Red parcel', list: 'boxes', next: toggle(RED) },
+  { id: 'block', label: 'Block', list: 'blocks', next: (cell, x, y) => (cell?.[2] >= MAX_BLOCKS ? null : [x, y, Math.max(cell?.[2] ?? 0, 0) + 1]) },
+  { id: 'hole', label: 'Hole', list: 'blocks', next: (cell, x, y) => (cell?.[2] === -1 ? null : [x, y, -1]) },
+  { id: 'plant', label: 'Plant', list: 'plants', next: (cell, x, y) => (cell ? null : [x, y, 10 + ((x * 37 + y * 23) % 60)]) },
+  { id: 'rack', label: 'Tall obstacle', list: 'racks', next: toggle() },
+  { id: 'low', label: 'Low obstacle', list: 'low', next: toggle() },
   { id: 'pad', label: 'Charging pad' },
-  { id: 'start', label: 'Cube' },
+  { id: 'cube', label: 'Cube' },
 ];
-const LISTS = ['boxes', 'red', 'racks', 'low'];
+const LISTS = ['boxes', 'red', 'racks', 'low', 'blocks', 'plants'];
+const PLACES = [['site', 'Building site'], ['warehouse', 'Warehouse'], ['town', 'Town'], ['greenhouse', 'Greenhouse']];
 const DEFAULT = {
-  layout: { start: [0, 3, 0], boxes: [[2, 3], [5, 1]], red: [], racks: [[3, 1], [3, 0]], low: [[1, 1]], pad: [5, 0] },
-  code: '// Your floor, your rules.\nwhile (!onPad()) {\n  if (boxHere()) {\n    pickUp();\n  }\n  if (wallAhead()) {\n    left();\n  } else {\n    forward();\n  }\n}',
+  theme: 'site',
+  layout: { start: [0, 2, 0], boxes: [], red: [], racks: [], low: [], blocks: [], plants: [], pad: null },
+  code: '// Your floor, your rules.\nfor (int i = 0; i < 5; i++) {\n  left();\n  for (int j = 0; j <= i; j++) {\n    if (heightAhead() < 4) {\n      build();\n    }\n  }\n  right();\n  forward();\n}',
 };
-const at = (x, y) => (cell) => cell && cell[0] === x && cell[1] === y;
 
 /** Free floor: build a layout by tapping cells, then drive in it. */
 export function freeView({ stage, store, sound }) {
-  const free = structuredClone(store.free ?? DEFAULT);
-  let tool = 'boxes';
+  const saved = structuredClone(store.free ?? DEFAULT);
+  // Layouts from older versions miss the newer lists.
+  const free = { ...saved, layout: { ...structuredClone(DEFAULT.layout), ...saved.layout } };
+  let tool = TOOLS[0];
 
   const bench = new Workbench({
     stage, store, sound,
+    theme: free.theme,
     makeWorld: () => createWorld(free.layout),
     onChange: ({ code }) => { free.code = code; store.saveFree(free); },
     onFinish: () => { bench.say('The program is done.'); bench.react('cheer'); },
   });
   bench.onReset = () => {
     Object.assign(free, structuredClone(DEFAULT));
+    places.value = free.theme;
     bench.setCode(free.code);
     redraw();
-    bench.say('The floor is back to how it started.');
+    bench.say('The floor is empty again.');
   };
 
   function redraw() {
     bench.stop();
+    bench.theme = free.theme;
     bench.showWorld(createWorld(free.layout));
     store.saveFree(free);
   }
 
   function tapCell(x, y) {
     const { layout } = free;
-    const here = at(x, y);
-    if (tool === 'start') {
+    const here = same(x, y);
+    if (tool.id === 'cube') {
       // Tapping the cube again turns it.
-      const [sx, sy, dir = 0] = layout.start;
-      if (sx === x && sy === y) layout.start = [x, y, (dir + 1) % 4];
-      else { clear(x, y); layout.start = [x, y, dir]; }
-    } else if (here(layout.start)) {
+      const [, , dir = 0] = layout.start;
+      if (here(layout.start)) layout.start = [x, y, (dir + 1) % 4];
+      else { clear(x, y, ['blocks']); layout.start = [x, y, dir]; }
+    } else if (here(layout.start) && tool.list !== 'blocks') {
       bench.say('The cube is in that cell. Pick Cube to move it.', 'warning');
       return;
-    } else if (tool === 'pad') {
-      layout.pad = here(layout.pad) ? null : [x, y];
-      for (const list of LISTS) layout[list] = layout[list].filter((cell) => !here(cell));
+    } else if (tool.id === 'pad') {
+      const had = here(layout.pad);
+      clear(x, y, ['blocks']);
+      layout.pad = had ? null : [x, y];
     } else {
-      const had = layout[tool].some(here);
-      clear(x, y);
-      if (!had) layout[tool].push([x, y]);
+      const now = layout[tool.list].find(here);
+      const next = tool.next(now, x, y);
+      // Parcels may stand on blocks, everything else needs the cell for itself.
+      clear(x, y, tool.list === 'boxes' ? ['blocks'] : tool.list === 'blocks' ? ['boxes'] : []);
+      layout[tool.list] = layout[tool.list].filter((cell) => !here(cell));
+      if (next) layout[tool.list].push(next);
     }
+    bench.say('');
     redraw();
   }
 
-  function clear(x, y) {
+  function clear(x, y, keep = []) {
     const { layout } = free;
-    for (const list of LISTS) layout[list] = layout[list].filter((cell) => !at(x, y)(cell));
-    if (at(x, y)(layout.pad)) layout.pad = null;
+    const here = same(x, y);
+    for (const list of LISTS) if (!keep.includes(list)) layout[list] = layout[list].filter((cell) => !here(cell));
+    if (here(layout.pad) && !keep.includes('blocks')) layout.pad = null;
   }
 
-  const toolButtons = TOOLS.map(({ id, label }) => el('button', {
-    type: 'button', 'aria-pressed': String(id === tool),
-    onclick() { tool = id; toolButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(TOOLS[i].id === tool))); },
-  }, label));
+  const toolButtons = TOOLS.map((item) => el('button', {
+    type: 'button', 'aria-pressed': String(item === tool),
+    onclick() { tool = item; toolButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(TOOLS[i] === tool))); },
+  }, item.label));
+  const places = el('select', { onchange: () => { free.theme = places.value; redraw(); } },
+    PLACES.map(([value, text]) => el('option', { value, selected: value === free.theme }, text)));
 
   const element = el('main.level', {},
     el('header.bar', {},
       el('a.icon-link', { href: '#/', 'aria-label': 'All levels' }, icon('back')),
       el('h1', {}, 'Free floor')),
-    el('p.task', {}, 'Pick something and tap a cell to place it. Tap again to remove it. Tap the cube to turn it.'),
+    el('p.task', {}, 'Pick something and tap a cell to place it. Tap again to change or remove it. Tap the cube to turn it.'),
+    el('label.setting', {}, el('span', {}, 'Place'), places),
     el('div.palette', { role: 'group', 'aria-label': 'What to place' }, toolButtons),
     bench.element);
 

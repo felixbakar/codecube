@@ -9,13 +9,16 @@ import { didYouMean } from './suggest.js';
  * division from decimal division.
  *
  * `commands` is the game's command registry: { name: { params, returns } }.
+ * `constants` are ready-made whole numbers, like RED: { name: number }.
+ *
+ * A scope maps a name to { type, isList, isConst, size }.
  */
-export function analyze(program, commands) {
+export function analyze(program, commands, constants = {}) {
   const userFunctions = new Map();
   const fail = (line, message) => { throw new CodeError(line, message); };
 
   for (const fn of program.functions) {
-    if (commands[fn.name] || userFunctions.has(fn.name)) fail(fn.line, msg.functionExists(fn.name));
+    if (commands[fn.name] || fn.name in constants || userFunctions.has(fn.name)) fail(fn.line, msg.functionExists(fn.name));
     userFunctions.set(fn.name, fn);
   }
 
@@ -27,7 +30,7 @@ export function analyze(program, commands) {
     for (let i = scopes.length - 1; i >= 0; i--) if (scopes[i].has(name)) return scopes[i].get(name);
     return null;
   };
-  const visibleNames = () => scopes.flatMap((scope) => [...scope.keys()]);
+  const visibleNames = () => [...scopes.flatMap((scope) => [...scope.keys()]), ...Object.keys(constants)];
   const functionNames = () => [...Object.keys(commands), ...userFunctions.keys()];
   const withScope = (work) => { scopes.push(new Map()); work(); scopes.pop(); };
 
@@ -50,9 +53,19 @@ export function analyze(program, commands) {
       case 'Literal': break;
       case 'Name': {
         const variable = find(node.name);
-        if (variable) node.valueType = variable;
+        if (variable?.isList) fail(node.line, msg.isList(node.name));
+        if (variable) node.valueType = variable.type;
+        else if (node.name in constants) node.valueType = 'int';
         else if (commands[node.name] || userFunctions.has(node.name)) fail(node.line, msg.missingCallParens(node.name));
         else fail(node.line, msg.notDeclared(node.name, didYouMean(node.name, [...visibleNames(), ...functionNames()])));
+        break;
+      }
+      case 'Element': {
+        const list = find(node.name);
+        if (!list) fail(node.line, msg.notDeclared(node.name, didYouMean(node.name, visibleNames())));
+        if (!list.isList) fail(node.line, msg.isNotList(node.name));
+        expression(node.index);
+        node.valueType = list.type;
         break;
       }
       case 'Call': node.valueType = call(node, needsValue); break;
@@ -75,9 +88,15 @@ export function analyze(program, commands) {
 
   const mentions = (node, name) => {
     if (!node || typeof node !== 'object') return false;
-    if (node.type === 'Name' && node.name === name) return true;
-    return [node.left, node.right, node.value, ...(node.args ?? [])].some((child) => mentions(child, name));
+    if ((node.type === 'Name' || node.type === 'Element') && node.name === name) return true;
+    return [node.left, node.right, node.value, node.index, ...(node.args ?? [])].some((child) => mentions(child, name));
   };
+
+  /** Adds a variable or list to the innermost scope. */
+  function declare(node, info) {
+    if (node.name in constants) fail(node.line, msg.constantName(node.name));
+    scopes[scopes.length - 1].set(node.name, info);
+  }
 
   function statement(node) {
     switch (node.type) {
@@ -90,13 +109,27 @@ export function analyze(program, commands) {
         if (mentions(node.value, node.name) && find(node.name)) fail(node.line, msg.shadowsItself(node.name, node.varType));
         const valueType = node.value ? expression(node.value) : 'int';
         if (node.varType === 'auto') node.varType = valueType;
-        scope.set(node.name, node.varType);
+        declare(node, { type: node.varType, isConst: node.isConst });
         break;
       }
-      case 'Assign':
-        if (!find(node.name)) fail(node.line, msg.notDeclared(node.name, didYouMean(node.name, visibleNames())));
+      case 'DeclareList': {
+        if (scopes[scopes.length - 1].has(node.name)) fail(node.line, msg.alreadyDeclared(node.name));
+        if (node.size) expression(node.size);
+        node.values?.forEach((value) => expression(value));
+        if (node.size?.type === 'Literal' && node.values?.length > node.size.value) fail(node.line, msg.tooManyValues(node.name, node.size.value));
+        declare(node, { type: node.varType, isList: true, isConst: node.isConst });
+        break;
+      }
+      case 'Assign': {
+        const { target } = node;
+        const variable = find(target.name);
+        if (!variable && target.name in constants) fail(node.line, msg.isConst(target.name));
+        if (!variable) fail(node.line, msg.notDeclared(target.name, didYouMean(target.name, visibleNames())));
+        if (variable.isConst) fail(node.line, msg.isConst(target.name));
+        expression(target);
         expression(node.value);
         break;
+      }
       case 'If':
         expression(node.test);
         withScope(() => statement(node.then));
@@ -137,7 +170,7 @@ export function analyze(program, commands) {
 
   function functionBody(fn) {
     const outer = scopes;
-    scopes = [outer[0], new Map(fn.params.map((p) => [p.name, p.varType]))];
+    scopes = [outer[0], new Map(fn.params.map((p) => [p.name, { type: p.varType }]))];
     currentFunction = fn;
     fn.body.body.forEach(statement);
     if (fn.returnType !== 'void' && fn.name !== 'main' && !fn.hasReturn) fail(fn.line, msg.missingReturn(fn.name, fn.returnType));

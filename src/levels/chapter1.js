@@ -10,6 +10,8 @@ export default {
   id: 'first-shift',
   title: 'First shift',
   about: 'Commands, loops and choices',
+  theme: 'warehouse',
+  picture: 'stage-1.webp',
   levels: [
     {
       id: 'forward',

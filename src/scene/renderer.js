@@ -4,12 +4,17 @@ import { Shape } from './geometry.js';
 import { SURFACE } from './materials.js';
 
 const ATTRIBUTES = [['aPosition', 3, 0], ['aNormal', 3, 12], ['aColor', 3, 24], ['aMaterial', 1, 36]];
+const UNIFORMS = [
+  'uCamera', 'uModel', 'uLight', 'uShadow', 'uEye', 'uFace', 'uBeacon', 'uCube', 'uAltitude', 'uFloorAlpha', 'uFloorKind',
+  'uFloorDark', 'uFloorLight', 'uSun', 'uSky', 'uGround', 'uFog', 'uHoles', 'uHoleCount',
+];
 const STRIDE = 40;
 const SHADOW_SIZE = 1536;
-const NEAR = 8;
-const FAR = 32;
+const NEAR = 6;
+const FAR = 60;
+const MAX_HOLES = 12;
 
-/** Drawing quality, best first. The scene steps down when a phone can't keep up. */
+/** Drawing quality, best first. The view steps down when a phone can't keep up. */
 export const QUALITY = [
   { pixelRatio: 2.5, mirror: true },
   { pixelRatio: 1.75, mirror: true },
@@ -19,13 +24,13 @@ export const QUALITY = [
 const SUN = normalize([-0.42, 1, 0.52]);
 const SUN_TARGET = [2.5, 0, 1.3];
 const LIGHT_MATRIX = multiply(
-  [1 / 4.4, 0, 0, 0, 0, 1 / 4, 0, 0, 0, 0, -1 / 9, 0, 0, 0, -1, 1],
+  [1 / 5, 0, 0, 0, 0, 1 / 4.4, 0, 0, 0, 0, -1 / 9, 0, 0, 0, -1, 1],
   lookAt(SUN_TARGET.map((c, i) => c + SUN[i] * 9), SUN_TARGET).matrix,
 );
 
 /**
  * Thin WebGL layer: turns shapes into meshes and draws a list of
- * { mesh, matrix } with sun, shadows and a polished floor.
+ * { mesh, matrix, noShadow } with sun, shadows and a floor.
  */
 export class Renderer {
   constructor(canvas) {
@@ -40,7 +45,7 @@ export class Renderer {
     this.#setUp();
     this.floor = this.mesh((shape) => {
       const p = (x, z) => [x, 0, z, 0, 1, 0, 1, 1, 1, SURFACE.FLOOR];
-      shape.vertices.push(p(-9, -9), p(14, -9), p(14, 12), p(-9, -9), p(14, 12), p(-9, 12));
+      shape.vertices.push(p(-40, -40), p(45, -40), p(45, 40), p(-40, -40), p(45, 40), p(-40, 40));
     });
   }
 
@@ -56,7 +61,11 @@ export class Renderer {
     this.shapes.delete(mesh);
   }
 
-  /** `camera` = { eye, target, halfAngleTan }, `look` = { face, beacon, cube, quality }. */
+  /**
+   * `camera` = { eye, target, halfAngleTan }
+   * `look` = { quality, setting, face, beacon, cube, altitude, holes }, where
+   * `setting` is the light and floor of a stage, see stages/index.js.
+   */
   render(items, camera, look) {
     const { gl, canvas } = this;
     if (gl.isContextLost()) return;
@@ -73,23 +82,36 @@ export class Renderer {
     gl.clearColor(1, 1, 1, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.#use(this.depth, LIGHT_MATRIX);
-    for (const item of items) this.#draw(this.depth, item.mesh, item.matrix);
+    for (const item of items) if (!item.noShadow) this.#draw(this.depth, item.mesh, item.matrix);
 
     // 2. The picture.
+    const { light, floor, sky } = look.setting;
+    const mirrored = quality.mirror && floor.mirror;
     const view = multiply(perspective(camera.halfAngleTan, width / height, NEAR, FAR), lookAt(camera.eye, camera.target).matrix);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, width, height);
-    gl.clearColor(0.45, 0.47, 0.5, 1);
+    gl.clearColor(...sky, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.#use(this.surfaces, view);
     const u = this.surfaces.uniforms;
+    const holes = look.holes.slice(0, MAX_HOLES);
     gl.uniform1i(u.uShadow, 0);
     gl.uniform3fv(u.uEye, camera.eye);
     gl.uniform3fv(u.uFace, look.face);
     gl.uniform3fv(u.uBeacon, look.beacon);
     gl.uniform4fv(u.uCube, look.cube);
-    gl.uniform1f(u.uFloorAlpha, quality.mirror ? 0.86 : 1);
-    if (quality.mirror) {
+    gl.uniform1f(u.uAltitude, look.altitude);
+    gl.uniform1f(u.uFloorAlpha, mirrored ? 0.86 : 1);
+    gl.uniform1f(u.uFloorKind, floor.kind);
+    gl.uniform3fv(u.uFloorDark, floor.dark);
+    gl.uniform3fv(u.uFloorLight, floor.light);
+    gl.uniform3fv(u.uSun, light.sun);
+    gl.uniform3fv(u.uSky, light.sky);
+    gl.uniform3fv(u.uGround, light.ground);
+    gl.uniform4fv(u.uFog, [...sky, look.setting.fog ?? 0]);
+    gl.uniform3fv(u.uHoles, Array.from({ length: MAX_HOLES }, (_, i) => holes[i] ?? [0, 0, 0]).flat());
+    gl.uniform1f(u.uHoleCount, holes.length);
+    if (mirrored) {
       const mirror = scale(1, -1, 1);
       for (const item of items) this.#draw(this.surfaces, item.mesh, multiply(mirror, item.matrix));
       gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -138,8 +160,7 @@ export class Renderer {
     }
     ATTRIBUTES.forEach(([name], index) => gl.bindAttribLocation(program, index, name));
     gl.linkProgram(program);
-    const names = ['uCamera', 'uModel', 'uLight', 'uShadow', 'uEye', 'uFace', 'uBeacon', 'uCube', 'uFloorAlpha'];
-    return { program, uniforms: Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) };
+    return { program, uniforms: Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)])) };
   }
 
   #upload(mesh, build) {

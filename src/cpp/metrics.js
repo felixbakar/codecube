@@ -1,7 +1,7 @@
 /**
  * Facts about a program that the levels use for their rules and stars.
  */
-const CHILD_KEYS = ['body', 'then', 'otherwise', 'init', 'test', 'update', 'value', 'left', 'right', 'args', 'functions'];
+const CHILD_KEYS = ['body', 'then', 'otherwise', 'init', 'test', 'update', 'value', 'left', 'right', 'args', 'functions', 'index', 'size', 'values', 'target'];
 
 function walk(node, visit) {
   if (Array.isArray(node)) { node.forEach((child) => walk(child, visit)); return; }
@@ -17,7 +17,7 @@ export function measure(program) {
 
   // The init and update parts of a for loop belong to the loop itself.
   const partOfFor = new Set();
-  const counted = ['Expression', 'Declare', 'Assign', 'If', 'While', 'For', 'Return', 'Break', 'Continue', 'Function'];
+  const counted = ['Expression', 'Declare', 'DeclareList', 'Assign', 'If', 'While', 'For', 'Return', 'Break', 'Continue', 'Function'];
 
   walk({ body: program.body, functions: program.functions }, (node) => {
     if (node.type === 'For') [node.init, node.update, ...(node.init?.body ?? [])].forEach((part) => partOfFor.add(part));
@@ -26,6 +26,8 @@ export function measure(program) {
     if (node.type === 'For' || node.type === 'While') uses.add('loop').add(node.type.toLowerCase());
     if (node.type === 'If') { uses.add('if'); if (node.otherwise) uses.add('else'); }
     if (node.type === 'Declare' && !partOfFor.has(node)) uses.add('variable');
+    if (node.type === 'DeclareList') uses.add('variable').add('list');
+    if (node.type === 'Binary' && ['&&', '||'].includes(node.op)) uses.add('logic');
     if (node.type === 'Return' && node.value) uses.add('return');
     if (node.type === 'Function' && node.name !== 'main') { uses.add('function'); if (node.params.length) uses.add('parameter'); }
   });

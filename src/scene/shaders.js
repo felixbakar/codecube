@@ -34,7 +34,13 @@ export const SURFACES = `${HEADER}
 uniform sampler2D uShadow;
 uniform vec3 uEye, uFace, uBeacon;
 uniform vec4 uCube;        // x, z and heading (cos, sin) of the cube
+uniform float uAltitude;   // the shade and the arrow fade when the cube flies
 uniform float uFloorAlpha; // below 1 lets the mirrored scene shine through
+uniform float uFloorKind;  // see FLOOR in stages/index.js
+uniform vec3 uFloorDark, uFloorLight, uSun, uSky, uGround;
+uniform vec4 uFog;         // color, and how far away it starts (0 is no fog)
+uniform vec3 uHoles[12];   // x, z and depth of dug cells
+uniform float uHoleCount;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float noise(vec2 p) {
@@ -46,12 +52,18 @@ float cloud(vec2 p) { return noise(p) * .5 + noise(p * 2.1 + 3.) * .27 + noise(p
 
 float sunlight(float bias) {
   vec3 p = vLight.xyz * .5 + .5;
+  if (min(min(p.x, p.y), min(1. - p.x, 1. - p.y)) < .003) return 1.; // outside the shadow map
   float lit = 0.;
   for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) {
     float depth = dot(texture2D(uShadow, p.xy + vec2(i, j) * .0011), vec4(1., 1./255., 1./65025., 1./16581375.));
     lit += step(p.z - bias, depth);
   }
   return lit / 9.;
+}
+
+vec3 grass(vec2 p) {
+  float c = cloud(p * .7), blades = noise(p * vec2(38., 55.));
+  return mix(vec3(.24, .40, .15), vec3(.44, .58, .25), c) * (.82 + .3 * blades);
 }
 
 /** What a shiny surface reflects: a grey hall with rows of lamps in the ceiling. */
@@ -67,28 +79,58 @@ void main() {
   if (vMaterial > 6.5) { gl_FragColor = vec4(vMaterial > 7.5 ? uBeacon : uFace, 1.); return; }
 
   vec3 n = normalize(vNormal), v = normalize(uEye - vWorld), base = vColor;
+  if (dot(n, v) < 0.) n = -n; // leaves and other thin things are lit on both sides
   float gloss = vMaterial, alpha = 1., ambient = 1., arrow = 0., isFloor = 0.;
 
   if (vMaterial > 2.5 && vMaterial < 3.5) {
     isFloor = 1.;
     vec2 p = vWorld.xz;
+    for (int i = 0; i < 12; i++) {
+      if (float(i) >= uHoleCount) break;
+      vec2 d = abs(p - uHoles[i].xy);
+      if (max(d.x, d.y) < .45) discard;
+    }
     float c = cloud(p * 1.1);
-    base = mix(vec3(.43, .44, .455), vec3(.60, .60, .595), c) * (.9 + .2 * cloud(p * 13.));
-    base *= 1. - .10 * smoothstep(.55, .8, noise(p * vec2(.6, 5.) + 9.));
-    // Painted cell lines inside the area, hazard stripes around it.
+    base = mix(uFloorDark, uFloorLight, c) * (.9 + .2 * cloud(p * 13.));
     vec2 cell = abs(fract(p + .5) - .5), edge = abs(p - vec2(2.5, 1.5)) - vec2(3., 2.);
     float outside = max(edge.x, edge.y), wear = smoothstep(.18, .5, cloud(p * 7.));
     float line = smoothstep(.026, .016, .5 - max(cell.x, cell.y));
-    if (outside < .03) base = mix(base, vec3(.93, .93, .90), line * .9 * wear);
-    else if (outside > .18 && outside < .34) base = mix(base, mix(vec3(.10), vec3(.95, .70, .08), step(.5, fract((p.x + p.y) * 2.6))), .85 * wear);
+    if (uFloorKind < .5) { // concrete: painted cell lines, hazard stripes around
+      base *= 1. - .10 * smoothstep(.55, .8, noise(p * vec2(.6, 5.) + 9.));
+      if (outside < .03) base = mix(base, vec3(.93, .93, .90), line * .9 * wear);
+      else if (outside > .18 && outside < .34) base = mix(base, mix(vec3(.10), vec3(.95, .70, .08), step(.5, fract((p.x + p.y) * 2.6))), .85 * wear);
+    } else if (uFloorKind < 1.5) { // dirt with chalk lines, grass around
+      float ragged = outside + .16 * (noise(p * 6.) - .5);
+      base *= .86 + .28 * noise(p * 23.);
+      if (outside < .03) base = mix(base, vec3(.90, .87, .80), line * .55 * wear);
+      base = mix(base, grass(p), smoothstep(.12, .24, ragged));
+    } else if (uFloorKind < 2.5) { // asphalt with a stone curb, grass around
+      base *= .9 + .2 * noise(p * 60.);
+      if (outside < .03) base = mix(base, vec3(.88, .88, .84), line * .75 * wear);
+      else if (outside < .22) base = vec3(.70, .69, .66) * (.86 + .14 * step(.04, fract((edge.x > edge.y ? p.y : p.x) * 1.5)));
+      else base = grass(p);
+    } else if (uFloorKind < 3.5) { // paving stones
+      vec2 tile = abs(fract(p * 2.) - .5);
+      base *= .84 + .3 * hash(floor(p * 2.));
+      base *= 1. - .45 * smoothstep(.465, .49, max(tile.x, tile.y));
+      if (outside < .03) base = mix(base, vec3(.95, .93, .86), line * .55);
+    } else base = grass(p); // meadow
     // Soft shade under the cube and the blue arrow it projects on the floor.
     vec2 q = p - uCube.xy;
     q = vec2(dot(q, uCube.zw), dot(q, vec2(-uCube.w, uCube.z)));
     vec2 blob = q * vec2(2.7, 3.6);
-    ambient = 1. - .55 * exp(-dot(blob, blob));
-    arrow = smoothstep(.028, .012, abs(q.x + abs(q.y) * .9 - .66)) * step(abs(q.y), .15);
-    gloss = .42 + .2 * c;
+    float near = exp(-uAltitude * 2.);
+    ambient = 1. - .55 * near * exp(-dot(blob, blob));
+    arrow = smoothstep(.028, .012, abs(q.x + abs(q.y) * .9 - .66)) * step(abs(q.y), .15) * near;
+    gloss = uFloorKind < .5 ? .42 + .2 * c : .16;
     alpha = uFloorAlpha;
+  }
+  if (vMaterial > 3.5 && vMaterial < 4.5) {
+    float row = vWorld.y * 11.9, across = (abs(n.x) > .5 ? vWorld.z : vWorld.x) * 5. + .5 * step(1., mod(row, 2.));
+    vec2 brick = vec2(fract(across), fract(row));
+    float joint = max(smoothstep(.06, .02, min(brick.x, 1. - brick.x) * .45), smoothstep(.10, .04, min(brick.y, 1. - brick.y)));
+    if (abs(n.y) < .5) base = mix(base * (.80 + .4 * hash(vec2(floor(across), floor(row)))), vec3(.74, .71, .66), joint);
+    gloss = .18;
   }
   if (vMaterial > 4.5 && vMaterial < 5.5) { base *= .80 + .20 * smoothstep(.0, .25, abs(fract(vWorld.x * 5.) - .5)); gloss = .3; }
   if (vMaterial > 5.5 && vMaterial < 6.5) { base *= .72 + .28 * smoothstep(.0, .16, fract(vWorld.y * 7.)); gloss = .35; }
@@ -101,10 +143,11 @@ void main() {
   float rim = pow(1. - max(dot(n, v), 0.), 5.);
   ambient *= mix(.62, 1., smoothstep(0., .35, vWorld.y + isFloor));
 
-  vec3 color = base * (mix(vec3(.22, .21, .20), vec3(.42, .46, .53), n.y * .5 + .5) * ambient * .85 + vec3(2.5, 2.36, 2.15) * facing * lit);
+  vec3 color = base * (mix(uGround, uSky, n.y * .5 + .5) * ambient * .85 + uSun * facing * lit);
   color += hall(reflect(-v, n)) * (.03 + .5 * rim) * gloss * gloss * 1.6 * ambient;
   color += vec3(1.5) * lit * pow(max(dot(n, halfway), 0.), 20. + 200. * gloss) * gloss * gloss;
   color = mix(color, vec3(.02, .45, 1.5), arrow * .85);
+  if (uFog.w > 0.) color = mix(color, pow(uFog.rgb, vec3(2.2)) * 1.6, 1. - exp(-max(length(uEye - vWorld) - uFog.w, 0.) * .09));
   color = color * (2.51 * color + .03) / (color * (2.43 * color + .59) + .14); // filmic tone curve
   gl_FragColor = vec4(pow(clamp(color, 0., 1.), vec3(1. / 2.2)), alpha);
 }`;

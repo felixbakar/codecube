@@ -44,17 +44,10 @@ export function addLowStack(shape, x, z, random) {
 }
 
 /** Charging pad: a flat plate with a glowing ring and a bolt. */
-export function addPad(shape, x, z) {
-  shape.box([x, 0.008, z], [0.86, 0.016, 0.86], { color: [0.2, 0.22, 0.25], material: 0.55, radius: 0.006 });
-  shape.ring([x, 0.02, z], 0.32, 0.37, { color: [0.2, 1, 0.55], material: SURFACE.GLOW });
+export function addPad(shape, x, z, y = 0) {
+  shape.box([x, y + 0.008, z], [0.86, 0.016, 0.86], { color: [0.2, 0.22, 0.25], material: 0.55, radius: 0.006 });
+  shape.ring([x, y + 0.02, z], 0.32, 0.37, { color: [0.2, 1, 0.55], material: SURFACE.GLOW });
   const bolt = [[0.05, -0.24], [-0.13, 0.04], [-0.01, 0.04], [-0.05, 0.24], [0.13, -0.05], [0.01, -0.05]];
-  const p = (i) => [x + bolt[i][0], 0.021, z + bolt[i][1], 0, 1, 0, 0.2, 1, 0.55, SURFACE.GLOW];
+  const p = (i) => [x + bolt[i][0], y + 0.021, z + bolt[i][1], 0, 1, 0, 0.2, 1, 0.55, SURFACE.GLOW];
   for (const [a, b, c] of [[0, 1, 2], [0, 2, 5], [5, 2, 3], [5, 3, 4]]) shape.vertices.push(p(a), p(b), p(c));
 }
-
-/** Everything that stands still in a level. */
-export const levelProps = (world) => (shape) => {
-  const random = createRandom(7);
-  for (const wall of world.walls) (wall.low ? addLowStack : addRack)(shape, wall.x, wall.y, random);
-  if (world.pad) addPad(shape, world.pad.x, world.pad.y);
-};

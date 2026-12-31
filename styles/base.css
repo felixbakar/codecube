@@ -78,7 +78,7 @@ button { cursor: pointer; touch-action: manipulation; }
 /* Help and settings */
 .page { display: grid; gap: 14px; }
 .page h2 { margin-top: 18px; }
-.reference { display: grid; gap: 2px; margin: 0; }
+.reference { display: grid; gap: 2px; margin: 8px 0 0; }
 .reference dt { font-family: var(--code); font-size: 16px; font-weight: 600; white-space: pre-wrap; }
 .reference dd { margin: 0 0 10px; color: var(--ink-soft); }
 .pattern { display: grid; gap: 6px; }

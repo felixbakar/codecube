@@ -1,8 +1,8 @@
 import { el, icon } from '../app/dom.js';
 import { CodeError, compile, measure } from '../cpp/index.js';
-import { commands } from '../game/commands.js';
+import { commands, constants } from '../game/commands.js';
 import { Runner } from '../game/runner.js';
-import { countBoxesLeft } from '../game/rules.js';
+import { statusOf } from '../game/status.js';
 import { cloneWorld, describeWorld } from '../game/world.js';
 import { Editor, keepFocus } from './editor.js';
 
@@ -11,20 +11,21 @@ const SPEEDS = [1, 2, 4];
 /**
  * The part a level and the free floor have in common: the 3D view, the editor
  * and the controls. The view around it decides what the result means:
+ *   theme                            which stage to show, see src/scene/stages
  *   makeWorld()                      a fresh world for each run
  *   onFinish({ program, facts, world, usedHelp })  the program ran to the end
  *   onChange({ code, help })         the code was edited
  */
 export class Workbench {
-  constructor({ stage, store, sound, buttons = [], hints = [], makeWorld, onFinish, onChange }) {
-    Object.assign(this, { stage, store, sound, hints, makeWorld, onFinish, onChange });
+  constructor({ stage, store, sound, theme, buttons = [], hints = [], makeWorld, onFinish, onChange }) {
+    Object.assign(this, { stage, store, sound, theme, hints, makeWorld, onFinish, onChange });
     this.runner = null;
     this.usedHelp = false;
     this.hintsShown = 0;
 
     this.message = el('div.message', { id: 'message', 'aria-live': 'polite', 'aria-atomic': 'true' });
     this.after = el('div.after'); // room for the result of a level
-    this.parcels = el('span');
+    this.status = el('span.facts');
     this.variables = el('span.variables');
     this.editor = new Editor({
       describedBy: 'message',
@@ -46,7 +47,7 @@ export class Workbench {
     this.element = el('div.workbench', {},
       el('div.stage-column', {},
         this.stageSlot,
-        el('div.readout', {}, this.parcels, this.variables)),
+        el('div.readout', {}, this.status, this.variables)),
       el('div.code-column', {},
         this.message, this.after,
         this.editor.element,
@@ -79,8 +80,8 @@ export class Workbench {
 
   showWorld(world) {
     this.world = world;
-    this.hasParcels = countBoxesLeft(world) > 0;
-    this.stage.scene.show(world);
+    this.startWorld = cloneWorld(world);
+    this.stage.scene.show(world, this.theme);
     this.#readout({});
   }
 
@@ -123,7 +124,7 @@ export class Workbench {
 
     let program;
     try {
-      program = compile(this.editor.value, commands);
+      program = compile(this.editor.value, commands, constants);
     } catch (error) {
       this.#fail(error);
       this.#scrollToScene();
@@ -211,10 +212,10 @@ export class Workbench {
   }
 
   #readout(variables) {
-    this.parcels.textContent = this.hasParcels ? `Parcels left: ${countBoxesLeft(this.world)}` : '';
+    this.status.textContent = statusOf(this.world, this.startWorld);
     this.variables.replaceChildren(...Object.entries(variables).map(([name, value]) => el('span', {}, `${name} = ${format(value)}`)));
     this.stage.canvas.setAttribute('aria-label', describeWorld(cloneWorld(this.world)));
   }
 }
 
-const format = (value) => value === undefined ? '?' : typeof value === 'number' ? String(Number(value.toFixed(3))) : String(value);
+const format = (value) => Array.isArray(value) ? `[${value.map(format).join(', ')}]` : value === undefined ? '?' : typeof value === 'number' ? String(Number(value.toFixed(3))) : String(value);

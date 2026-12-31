@@ -1,6 +1,7 @@
 # CodeCube
 
-A game that teaches C++. You write code, and the cube drives through a 3D warehouse.
+A game that teaches C++. You write code, and the cube drives, digs, builds, flies and waters plants in 3D.
+Every level you solve builds a new part of your own farm.
 
 **Play: https://felixbakar.github.io/codecube/**
 
@@ -13,7 +14,8 @@ No framework, no bundler and no dependencies. The browser loads the modules in `
 | `src/cpp/` | Reads and runs C++: lexer → parser → analyzer → interpreter | Nothing else |
 | `src/game/` | The world, the cube's commands, rules and stars | `cpp` |
 | `src/levels/` | Chapters and levels, plain data | Nothing else |
-| `src/scene/` | The 3D view: models, animations, shaders. `flatScene.js` is the 2D backup for browsers without WebGL | `game` (cell sizes and random numbers) |
+| `src/scene/` | The 3D view of a level. `view.js` owns the canvas, `scene.js` shows a world, `stages/` are the places, `models/` the things. `flatScene.js` is the 2D backup for browsers without WebGL | `game` (cell sizes and random numbers) |
+| `src/farm/` | The farm on the start page: its parts, how it is shown and how far the player has come | `scene`, `levels` |
 | `src/ui/` | The screens: map, level, free floor, help, settings | All of the above |
 | `src/app/` | Storage, sound, routing, offline | Nothing else |
 | `styles/` | One file per area. Colors and fonts are in `tokens.css` | |
@@ -26,8 +28,10 @@ No framework, no bundler and no dependencies. The browser loads the modules in `
 | Add a level | Add an object in `src/levels/chapterN.js` and a solution in `test/solutions.js`. See [the level guide](src/levels/README.md) |
 | Add a chapter | Create `src/levels/chapterN.js` and list it in `src/levels/index.js` |
 | Add a command for the cube | Add an entry in `src/game/commands.js`. The help page and the interpreter pick it up |
-| Add an animation | Add a function in `src/scene/animations.js` and return its name from the command |
-| Add a 3D model | Create a file in `src/scene/models/` and add its mesh in `src/scene/scene.js` |
+| Add an animation | Add a function in `src/scene/animations.js` and return its name from the command. `flatScene.js` needs nothing, it draws the world again after each step |
+| Add a stage | Copy a file in `src/scene/stages/`, list it in `stages/index.js` and pick it with `theme` in a chapter |
+| Add a part to the farm | Add it at the end of the list in `src/farm/parts.js`. There must be at least one part per level |
+| Add a 3D model | Create a file in `src/scene/models/`. Use it in a stage, a part of the farm, or as a mesh in `src/scene/scene.js` |
 | Change an error message | Edit `src/cpp/messages.js` |
 | Change colors or fonts | Edit `styles/tokens.css` for the page, `src/scene/materials.js` for the 3D view |
 | Add something to C++ | Token in `lexer.js`, syntax in `parser.js`, checks in `analyzer.js`, behavior in `interpreter.js`, then a case in `test/cpp.test.js` |

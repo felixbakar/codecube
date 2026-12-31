@@ -16,6 +16,7 @@ export const JOINT = {
   beacon: [-0.17, 0.62, 0],
   wheel: { x: 0.115, y: 0.08, z: 0.19 },
   roof: 0.65,                   // center height of the first parcel on top
+  rotor: { x: 0.27, y: 0.56, z: 0.29 },
 };
 
 export function base(shape) {
@@ -68,6 +69,17 @@ export function wheel(shape) {
       shape.box([Math.cos(a) * 0.03, Math.sin(a) * 0.03, s * 0.028], [0.014, 0.014, 0.004], { color: COLOR.dark, material: 0.4 });
     }
   }
+}
+
+/** Folding arm with a motor, for flying. The propeller is its own mesh. */
+export function rotorArm(shape) {
+  shape.box([-0.07, -0.02, -0.07], [0.2, 0.025, 0.035], { color: COLOR.dark, material: 0.5, radius: 0.008 });
+  shape.cylinder([0, 0, 0], 1, 0.032, 0.06, { color: COLOR.teal, material: 0.6, sides: 12 });
+}
+export function propeller(shape) {
+  shape.box([0, 0.036, 0], [0.34, 0.008, 0.035], { color: COLOR.dark, material: 0.5 });
+  shape.box([0, 0.036, 0], [0.035, 0.008, 0.34], { color: COLOR.dark, material: 0.5 });
+  shape.cylinder([0, 0.042, 0], 1, 0.02, 0.02, { color: COLOR.yellow, material: 0.5, sides: 10 });
 }
 
 /** One lit bar on the screen. Eyes, mouth and digits are all scaled copies of it. */

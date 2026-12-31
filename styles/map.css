@@ -2,13 +2,23 @@
 .hero {
   position: relative;
   margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left)));
-  aspect-ratio: 1.25;
-  background: #9aa1a6 url("../assets/hero.webp") center / cover;
-  display: flex;
+  background: #a9c7a0;
 }
-.hero h1 { padding: calc(16px + env(safe-area-inset-top)) 18px; color: #15202a; font-size: clamp(40px, 13vw, 64px); letter-spacing: -0.01em; line-height: 1; }
-.tagline { margin-top: 14px; font-size: 19px; }
-.continue { width: 100%; min-height: 56px; margin-top: 10px; font-size: 18px; }
+.farm-picture { aspect-ratio: 1.2; }
+.farm-picture .scene { aspect-ratio: auto; height: 100%; }
+.farm-picture.still { background: url("../assets/hero.webp") center / cover; }
+.hero h1 {
+  position: absolute;
+  inset: 0 auto auto 0;
+  padding: calc(14px + env(safe-area-inset-top)) 18px;
+  color: #15202a;
+  font-size: clamp(38px, 12vw, 60px);
+  letter-spacing: -0.01em;
+  line-height: 1;
+  pointer-events: none;
+}
+.farm-status { margin-top: 12px; min-height: 3em; font-size: 18px; line-height: 1.4; }
+.continue { width: 100%; min-height: 56px; margin-top: 6px; font-size: 18px; }
 .all-done { margin-top: 16px; }
 
 .chapter { margin-top: 36px; }
@@ -16,7 +26,13 @@
 .chapter-head p { color: var(--ink-soft); }
 .chapter-head .score { grid-area: 1 / 2; display: flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.rack { border: solid var(--steel); border-width: 0 9px; padding-top: 14px; background: linear-gradient(var(--sunken), var(--sunken)); }
+/* Each stage has its own kind of shelf. */
+.chapter { --post: var(--steel); --plank: var(--beam); --box: var(--cardboard); --box-edge: var(--cardboard-edge); --strip: var(--tape); }
+.chapter[data-theme="site"] { --post: #8a5f38; --plank: #6d4726; --box: #b4583d; --box-edge: #8c3f29; --strip: #cf7a5d; }
+.chapter[data-theme="town"] { --post: #5c6672; --plank: #434c57; --box: #3f7bb5; --box-edge: #2c5d8e; --strip: #6da3d6; }
+.chapter[data-theme="greenhouse"] { --post: #f2f4f0; --plank: #b98d5b; --box: #b5623c; --box-edge: #8e4627; --strip: #cf8058; }
+.rack { border: solid var(--post); border-width: 0 9px; background: var(--sunken); }
+.stage-picture { display: block; width: calc(100% + 18px); max-width: none; height: auto; margin: 0 -9px; border-radius: 4px 4px 0 0; }
 .shelf {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -25,15 +41,15 @@
   margin: 0 -9px;
   padding: 16px 17px 0;
   list-style: none;
-  border-bottom: 11px solid var(--beam);
+  border-bottom: 11px solid var(--plank);
 }
 .parcel {
   position: relative;
   display: flex;
   min-height: 112px;
   padding: 9px 7px 7px;
-  background: linear-gradient(90deg, transparent 42%, var(--tape) 42% 58%, transparent 58%) var(--cardboard);
-  border: 1px solid var(--cardboard-edge);
+  background: linear-gradient(90deg, transparent 42%, var(--strip) 42% 58%, transparent 58%) var(--box);
+  border: 1px solid var(--box-edge);
   border-bottom-width: 3px;
   border-radius: 2px;
   color: var(--paper-ink);

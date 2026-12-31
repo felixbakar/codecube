@@ -1,5 +1,5 @@
 import { execute, CodeError } from '../cpp/index.js';
-import { commands } from './commands.js';
+import { commands, constants } from './commands.js';
 import { cloneWorld } from './world.js';
 import { runInstantly } from './rules.js';
 
@@ -19,7 +19,7 @@ export class Runner {
     // Find endless loops up front, so the player does not have to wait for them.
     const { error } = runInstantly(program, cloneWorld(world));
     this.endless = error?.kind === 'endless' ? error : null;
-    this.steps = execute(program, world, commands);
+    this.steps = execute(program, world, commands, constants);
     this.count = 0;
     this.state = 'paused';
     this.busy = false;

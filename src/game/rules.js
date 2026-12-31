@@ -1,7 +1,7 @@
 import { execute, CodeError } from '../cpp/index.js';
-import { commands } from './commands.js';
+import { commands, constants } from './commands.js';
 import { createRandom } from './random.js';
-import { createWorld, isOnPad } from './world.js';
+import { blueprintMistakes, boxAt, createWorld, isLanded, isOnPad } from './world.js';
 
 const HIDDEN_WORLDS = 30;
 
@@ -16,17 +16,28 @@ export const NEEDS = {
   function: 'a function of your own',
   parameter: 'a function that takes a value',
   return: 'a function that answers with return',
+  list: 'a list',
+  logic: '&& or ||',
 };
 
+const plants = (n) => `${n} ${n === 1 ? 'plant is' : 'plants are'}`;
+
 export function countBoxesLeft(world) {
-  return world.boxes.filter((b) => !b.red).length;
+  return world.boxes.filter((b) => !b.stays).length;
 }
 
 /** Did the cube finish the job? Returns null when it did, otherwise what is missing. */
 export function whatIsMissing(world, level) {
   const left = countBoxesLeft(world);
   if (left && !level.leaveBoxes) return `The code finished, but ${left} ${left === 1 ? 'parcel is' : 'parcels are'} still there. What\'s missing?`;
+  const site = buildingProblem(world);
+  if (site) return site;
+  if (world.blocks.some((b) => b.color !== null) && world.carried.length) return `The code finished, but the cube still carries ${world.carried.length} ${world.carried.length === 1 ? 'parcel' : 'parcels'}.`;
+  if (world.beacon && !boxAt(world, world.beacon.x, world.beacon.y)) return 'The code finished, but the beacon isn\'t standing on the right building.';
+  const garden = plantsProblem(world);
+  if (garden) return garden;
   if (world.pad && !isOnPad(world)) return 'The code finished, but the cube isn\'t on the charging pad.';
+  if (world.pad && !isLanded(world)) return 'The cube is above the charging pad, but it hasn\'t landed.';
   if (world.expectedReport !== null) {
     if (world.reported === null) return 'The cube never sent a report. End with report( … );';
     if (world.reported !== world.expectedReport) return `The cube reported ${world.reported}, but the right answer is ${world.expectedReport}.`;
@@ -34,10 +45,34 @@ export function whatIsMissing(world, level) {
   return null;
 }
 
+function buildingProblem(world) {
+  const mistakes = blueprintMistakes(world);
+  if (!mistakes.length) return null;
+  const extra = mistakes.filter((m) => !m.planned).length;
+  const cells = (n) => `${n} ${n === 1 ? 'cell' : 'cells'}`;
+  if (extra) return `The code finished, but ${cells(extra)} outside the blueprint changed.`;
+  return `The code finished, but ${cells(mistakes.length)} ${mistakes.length === 1 ? 'doesn\'t' : 'don\'t'} match the blueprint yet.`;
+}
+
+function plantsProblem(world) {
+  const [min, max] = world.healthy;
+  if (world.plants.some((p) => p.care === false && p.watered)) return 'A plant that shouldn\'t have been watered got water.';
+  const forgotten = world.plants.filter((p) => p.care === true && !p.watered).length;
+  if (forgotten) return `The code finished, but ${plants(forgotten)} still waiting for water.`;
+  const free = world.plants.filter((p) => p.care === null);
+  const goal = min === max ? `exactly ${min}` : `between ${min} and ${max}`;
+  const dry = free.filter((p) => p.soil < min).length;
+  if (dry) return `The code finished, but ${plants(dry)} too dry. The soil should be ${goal}.`;
+  const wet = free.filter((p) => p.soil > max).length;
+  if (wet) return `The code finished, but ${plants(wet)} too wet. The soil should be ${goal}.`;
+  return null;
+}
+
 /** Rules about how the code is written. Returns null when they are followed. */
 export function brokenRule(facts, level) {
   for (const [name, max] of Object.entries(level.maxCalls ?? {})) {
     const count = facts.calls[name] ?? 0;
+    if (count > max && max === 0) return `It works, but ${name}() can't be used on this level.`;
     if (count > max) return `It works, but ${name}(); appears ${count} times in the code. This level allows ${max === 1 ? 'one' : max}.`;
   }
   for (const need of level.needs ?? []) {
@@ -49,7 +84,7 @@ export function brokenRule(facts, level) {
 /** Runs a compiled program to the end without animation. */
 export function runInstantly(program, world) {
   try {
-    for (const _ of execute(program, world, commands)); // eslint-disable-line no-unused-vars
+    for (const _ of execute(program, world, commands, constants)); // eslint-disable-line no-unused-vars
     return { world, error: null };
   } catch (error) {
     if (!(error instanceof CodeError)) throw error;

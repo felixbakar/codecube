@@ -55,3 +55,12 @@ test('the game keeps going when saving fails', async () => {
   store.addStars('for', { clear: true, short: false, hand: false });
   assert.ok(store.stars('for').clear);
 });
+
+test('a free floor from version 1 keeps its layout and stays in the warehouse', async () => {
+  const old = { layout: { start: [1, 2, 0], boxes: [[3, 3]], red: [], racks: [], low: [], pad: null }, code: 'forward();' };
+  const loaded = await new Store(memory({ free: old })).load();
+  assert.deepEqual(loaded.free, { ...old, theme: 'warehouse' });
+  const restored = await new Store(memory()).load();
+  await restored.restore(JSON.stringify({ app: 'codecube', version: 1, progress: {}, free: old }));
+  assert.deepEqual(restored.free, { ...old, theme: 'warehouse' });
+});
